@@ -10,6 +10,28 @@ DocShelf는 개발 과정에서 만들어지는 Markdown 문서를 읽고 관리
 | 배포 방식 | Windows 설치 프로그램, Portable ZIP, Docker 이미지 |
 | 현재 상태 | 기획 단계 |
 
+## 다른 PC에서 이어서 개발하기
+
+**현재 상태** — `main`에는 기획서만 있습니다. 솔루션, 소스 코드, 실행 파일은 아직 없습니다.
+
+새 PC에서는 Fork의 Clone 기능에 `https://github.com/IIBluEll/DocShelf.git`을 입력하거나 아래 명령으로 저장소를 가져옵니다. 저장소 폴더를 IDE에서 열고 이 절부터 읽으면 됩니다.
+
+```powershell
+git clone https://github.com/IIBluEll/DocShelf.git
+cd DocShelf
+```
+
+Windows에서 첫 빌드를 준비할 때는 .NET SDK, .NET 데스크톱 개발 환경, WebView2 런타임을 사용합니다. SDK와 패키지 버전은 첫 빌드에서 호환성을 확인한 뒤 기록합니다.
+
+### 다음 작업 — 공통 뷰어 검증
+
+- [ ] 루트에 `DocShelf` 솔루션을 만들고 `src/` 아래에 `DocShelf.Core`, `DocShelf.UI`, `DocShelf.Desktop`, `DocShelf.Web` 프로젝트를 구성합니다.
+- [ ] `samples/`에 한글 제목, 표, 코드 블록, Mermaid, 상대 경로 이미지가 포함된 샘플 Markdown을 추가합니다.
+- [ ] Core에서 Markdown을 파싱하고 UI에서 본문과 목차를 표시합니다. Desktop은 로컬 파일 하나를 열고, Web은 동일한 샘플을 표시하는 화면부터 구현합니다.
+- [ ] Windows와 웹에서 같은 문서의 본문·이미지·다이어그램·목차 이동을 확인합니다. 성공하면 필요한 SDK와 패키지 버전, 빌드·실행 방법을 README에 기록합니다.
+
+이 단계에서는 문서 렌더링과 공통 UI를 먼저 검증합니다. Workspace 탐색과 자동 갱신은 Desktop 단계에서, 업로드와 로그인은 Web 단계에서 구현합니다.
+
 ## 1. 핵심 사용 흐름
 
 1. Windows에서 `.md` 파일을 더블 클릭하거나 프로젝트 폴더를 Workspace로 엽니다.
