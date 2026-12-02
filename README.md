@@ -19,13 +19,13 @@ git clone https://github.com/IIBluEll/DocShelf.git
 cd DocShelf
 ```
 
-Windows 개발 환경에는 .NET 10 SDK와 WebView2 런타임을 사용합니다. 솔루션을 받은 상태라면 `dotnet build DocShelf.sln`로 빌드합니다.
+Windows에서 Visual Studio 2022 17.14와 .NET 9 SDK(9.0.3xx)를 사용합니다. `DocShelf.sln`을 열어 실행하거나 `dotnet build DocShelf.sln`로 빌드한 뒤 `dotnet run --project src/DocShelf.Desktop`으로 실행합니다. 프로젝트는 C# 9 문법을 사용합니다.
 
 ### 다음 작업 — Windows에서 Markdown 한 파일 열기
 
-- [ ] 솔루션에 `DocShelf.Core`, `DocShelf.UI`, `DocShelf.Desktop` 프로젝트를 구성합니다.
-- [ ] WPF 창에 `BlazorWebView`를 연결하고 `DocShelf.UI`의 Razor 컴포넌트가 표시되는지 확인합니다.
-- [ ] 파일 선택으로 Markdown 한 개를 열고, Markdig로 변환한 본문과 클릭 가능한 목차를 표시합니다.
+- [x] .NET 9와 C# 9로 기본 WPF 창을 구성합니다.
+- [x] `DocShelf.Core`를 구성하고, WPF에서 Markdown 파일 한 개를 열어 Markdig로 변환한 본문을 WebView2에 표시합니다.
+- [x] 본문 상단에 제목 수준별로 들여쓴 클릭 가능한 목차를 표시합니다.
 - [ ] 한글 제목, 표, 코드 블록, 상대 경로 이미지, Mermaid가 포함된 샘플을 검증합니다.
 
 ## 1. 핵심 사용 흐름
@@ -52,21 +52,20 @@ Markdown 원본과 이미지는 기존 경로에서 읽습니다. 설정과 Work
 - 멀티탭, 세션 복원, 최근 열람, 즐겨찾기, 본문 검색·Workspace 검색, 원본 보기와 분할 보기, 단축키를 추가합니다.
 - 문서 비교, HTML·PDF 내보내기, KaTeX 수식과 Callout은 기본 열람 기능이 안정화된 뒤 추가합니다.
 
-## 3. 기술 구성
+## 3. 기술 구성 계획
 
 | 프로젝트 | 역할 |
 | --- | --- |
-| `DocShelf.Core` | .NET 10 클래스 라이브러리. Markdig 파싱, 문서 모델, 목차 생성 |
-| `DocShelf.UI` | Razor Class Library. 문서 본문·목차·테마, Mermaid.js, Highlight.js |
-| `DocShelf.Desktop` | WPF Blazor Hybrid와 WebView2. Windows 창, 로컬 파일 접근, Workspace와 파일 변경 감지 |
+| `DocShelf.Core` | .NET 9 클래스 라이브러리. Markdig 파싱, 문서 모델, 목차 생성 |
+| `DocShelf.Desktop` | WPF와 WebView2. Windows 창, 로컬 파일 접근, 문서 본문 표시, Workspace와 파일 변경 감지 |
 
-`Desktop → UI → Core` 순서로 참조합니다. WebView2는 앱 창 내부에서 Razor 화면을 표시합니다. 파일 선택과 변경 감지는 Desktop이 맡습니다. 설정 저장은 JSON으로 시작하고 검색 색인이 필요해질 때 SQLite를 검토합니다.
+`Desktop`이 `Core`를 참조합니다. WPF가 파일 선택과 탐색을 담당하고, WebView2는 Markdig가 변환한 본문 HTML을 앱 창 내부에서 표시합니다. 설정 저장은 JSON으로 시작하고 검색 색인이 필요해질 때 SQLite를 검토합니다.
 
 ## 4. 개발 순서와 완료 기준
 
 | 단계 | 구현 범위 | 완료 기준 |
 | --- | --- | --- |
-| 1. 문서 한 파일 열기 | WPF·Razor 연결, Markdown 파싱, 본문·목차·표·코드·이미지·Mermaid | Windows 앱에서 샘플 파일을 직접 열고, 목차로 이동하며 각 요소의 렌더링을 확인합니다. |
+| 1. 문서 한 파일 열기 | WPF·WebView2 연결, Markdown 파싱, 본문·목차·표·코드·이미지·Mermaid | Windows 앱에서 샘플 파일을 직접 열고, 목차로 이동하며 각 요소의 렌더링을 확인합니다. |
 | 2. Desktop 첫 배포 | 파일 열기와 드래그 앤 드롭, Workspace, 자동 갱신, 읽던 위치 복원, `.md` 연결 | Unity 프로젝트의 `Docs`를 열어 며칠간 사용합니다. 인터넷을 끈 상태에서 로컬 문서를 읽고, 연속 저장과 파일 교체 후에도 최신 내용이 표시되는지 확인합니다. |
 | 3. 문서 관리와 배포 개선 | 멀티탭, 세션 복원, 최근 열람, 검색, 즐겨찾기, Windows 설치형·Portable ZIP, GitHub Actions 릴리스 자동화 | 설치한 PC에서 `.md`를 바로 열 수 있고, 배포 과정을 재현할 수 있습니다. |
 | 4. 고급 열람 기능 | 원본·분할 보기, 문서 비교, HTML·PDF 내보내기, 테마 확장, KaTeX·Callout | 실제 문서의 열람과 공유 흐름에 맞춰 기능별로 검증합니다. |
