@@ -3,6 +3,8 @@
 
     const readingPane = document.querySelector("main");
     const sourcePane = document.getElementById("source-pane");
+    const pagePrefix = document.body.dataset.prefix;
+    const imageSources = JSON.parse(document.getElementById("docshelf-images").textContent);
     const headings = Array.from(readingPane.querySelectorAll(":is(h1, h2, h3, h4, h5, h6)[id]"));
     const sourceHeadings = Array.from(sourcePane.querySelectorAll("[data-source-anchor]"));
     const showsSource = document.body.dataset.mode === "source";
@@ -20,7 +22,7 @@
     let requestedSourceHeading = null;
 
     function post(message) {
-        window.chrome.webview.postMessage(message);
+        window.invokeCSharpAction?.(JSON.stringify({ ...message, page: document.body.dataset.page }));
     }
 
     function getHeadingTop(heading) {
@@ -198,7 +200,7 @@
                 failed++;
                 const notice = document.createElement("p");
                 notice.className = "diagram-error";
-                notice.textContent = ui.MermaidError + " · " + (error?.message || ui.DiagramUnavailable);
+                notice.textContent = ui.MermaidError + " 쨌 " + (error?.message || ui.DiagramUnavailable);
                 block.parentElement.before(notice);
             }
         }
@@ -300,6 +302,7 @@
             const source = image.getAttribute("src") || "";
             const index = source.startsWith(imagePrefix) ? source.slice(imagePrefix.length) : "";
             if (options.PrintLayout && /^\d+$/.test(index)) {
+                setLocalImage(image, index);
                 continue;
             }
             image.removeAttribute("src");
@@ -392,7 +395,7 @@
     }
 
     function beginDocumentExport(options) {
-        if (!ready || options.PagePrefix !== window.location.pathname) {
+        if (!ready || options.PagePrefix !== pagePrefix) {
             return false;
         }
 
@@ -425,7 +428,7 @@
             return;
         }
 
-        const linkPrefix = window.location.pathname + "link/";
+        const linkPrefix = pagePrefix + "link/";
         if (href.startsWith(linkPrefix) && /^[0-9]+$/.test(href.slice(linkPrefix.length))) {
             post({ type: "link", index: Number(href.slice(linkPrefix.length)) });
         }
@@ -435,15 +438,102 @@
         return readingPane.innerText.toLowerCase().includes(term.toLowerCase());
     }
 
-    window.DocShelfView = { getReadingPosition, jumpToHeading, containsRenderedText, applyAppearance, beginDocumentExport, endDocumentExport };
+    function openFind(term) {
+        let bar = document.getElementById("docshelf-find");
+        if (!bar) {
+            bar = document.createElement("form");
+            bar.id = "docshelf-find";
+
+            const input = document.createElement("input");
+            input.type = "search";
+            input.placeholder = document.documentElement.lang === "ko" ? "문서에서 찾기" : "Find in document";
+            input.setAttribute("aria-label", input.placeholder);
+            const previous = document.createElement("button");
+            previous.type = "button";
+            previous.textContent = "↑";
+            previous.setAttribute("aria-label", document.documentElement.lang === "ko" ? "이전" : "Previous");
+            const next = document.createElement("button");
+            next.type = "submit";
+            next.textContent = "↓";
+            next.setAttribute("aria-label", document.documentElement.lang === "ko" ? "다음" : "Next");
+            const close = document.createElement("button");
+            close.type = "button";
+            close.textContent = "×";
+            close.setAttribute("aria-label", document.documentElement.lang === "ko" ? "닫기" : "Close");
+            const find = backwards => {
+                if (input.value) {
+                    input.blur();
+                    window.find(input.value, false, backwards, true);
+                    input.focus({ preventScroll: true });
+                }
+            };
+            previous.addEventListener("click", () => find(true));
+            bar.addEventListener("submit", event => {
+                event.preventDefault();
+                find(false);
+            });
+            bar.addEventListener("keydown", event => {
+                if (event.key === "Escape") {
+                    close.click();
+                    event.stopPropagation();
+                } else if (event.key === "Enter" && event.shiftKey) {
+                    event.preventDefault();
+                    find(true);
+                }
+            });
+            close.addEventListener("click", () => {
+                bar.remove();
+                (showsSource ? sourcePane : readingPane).focus();
+            });
+            bar.append(input, previous, next, close);
+            document.body.append(bar);
+        }
+        const input = bar.querySelector("input");
+        if (term) {
+            input.value = term;
+            bar.requestSubmit();
+        }
+        input.focus();
+        input.select();
+    }
+
+    document.addEventListener("keydown", event => {
+        const primary = event.ctrlKey || event.metaKey;
+        const key = event.key.toLowerCase();
+        if (primary && !event.altKey && !event.shiftKey && key === "f") {
+            event.preventDefault();
+            if (!event.repeat) openFind("");
+        } else if ((!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && key === "f5")
+            || (primary && !event.altKey && (key === "tab" || (!event.shiftKey && ["o", "k", "b", "w"].includes(key))
+                || (event.shiftKey && key === "t")))) {
+            event.preventDefault();
+            if (!event.repeat) post({ type: "shortcut", key: event.shiftKey ? "shift+" + key : key });
+        }
+    });
+
+    window.DocShelfView = { getReadingPosition, jumpToHeading, containsRenderedText, openFind, applyAppearance, beginDocumentExport, endDocumentExport };
     window.addEventListener("scroll", publishPosition, { passive: true });
     window.addEventListener("resize", publishPosition);
     sourcePane.addEventListener("scroll", publishPosition, { passive: true });
 
+    function setLocalImage(image, index) {
+        const source = /^\d+$/.test(index) ? imageSources[Number(index)] : null;
+        if (source) {
+            image.src = source;
+        } else {
+            image.removeAttribute("src");
+        }
+    }
+
     async function preparePage() {
         try {
             applyAppearance(appearance);
-            const images = Array.from(document.images, image => image.decode().catch(() => {}));
+            const prefix = pagePrefix + "image/";
+            const images = Array.from(document.images, image => {
+                const source = image.getAttribute("src") || "";
+                setLocalImage(image, source.startsWith(prefix) ? source.slice(prefix.length) : "");
+                return image.decode().catch(() => {});
+            });
             highlightCode(readingPane);
             await Promise.all([renderDiagrams(readingPane), ...images]);
             decorateCodeBlocks(readingPane, true);

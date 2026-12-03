@@ -1,4 +1,12 @@
-using Microsoft.Win32;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -6,9 +14,6 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
 
 namespace DocShelf.Desktop
 {
@@ -61,7 +66,7 @@ namespace DocShelf.Desktop
             _workspaceSearchCancellation?.Cancel();
             _workspaceSearchResults.ItemsSource = null;
 
-            string query = _workspaceSearchInput.Text.Trim();
+            string query = _workspaceSearchInput.Text?.Trim() ?? string.Empty;
             bool searchContents = _searchDocumentContents.IsChecked == true;
             if ( query.Length == 0 || _workspaces.Count == 0 )
             {
@@ -200,7 +205,21 @@ namespace DocShelf.Desktop
             return false;
         }
 
+        private readonly TaskCompletionSource<bool> _startupCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         private async void OnWindowLoadedActioned(object sender, RoutedEventArgs eventArgs)
+        {
+            try
+            {
+                await InitializeWorkspace_async();
+            }
+            finally
+            {
+                _startupCompleted.TrySetResult(true);
+            }
+        }
+
+        private async Task InitializeWorkspace_async()
         {
             if (_workspaceLoaded)
             {
@@ -303,10 +322,13 @@ namespace DocShelf.Desktop
                 return;
             }
 
-            var picker = new OpenFolderDialog { Title = AppText.Get("UiChooseWorkspaceFolder") };
-            if (picker.ShowDialog(this) == true)
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                await AddWorkspaceFolder_async(picker.FolderName);
+                Title = AppText.Get("UiChooseWorkspaceFolder")
+            });
+            if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path)
+            {
+                await AddWorkspaceFolder_async(path);
             }
         }
 
@@ -331,30 +353,8 @@ namespace DocShelf.Desktop
             return SaveWorkspaces_async(_workspaces.Append(new RegisteredWorkspace(root)).ToArray(), root);
         }
 
-        private void OnWorkspaceContextMenuOpeningActioned(object sender, ContextMenuEventArgs eventArgs)
-        {
-            if (_workspaceBusy)
-            {
-                eventArgs.Handled = true;
-                return;
-            }
 
-            var element = eventArgs.OriginalSource as DependencyObject;
-            while (element is not null && element is not TreeViewItem && !ReferenceEquals(element, _workspaceTree))
-            {
-                element = GetHitParent(element);
-            }
-            if (element is TreeViewItem { Tag: WorkspaceEntry { IsRoot: true } entry, ContextMenu: { } menu })
-            {
-                menu.DataContext = entry;
-            }
-            else
-            {
-                eventArgs.Handled = true;
-            }
-        }
-
-        private async void OnRenameWorkspaceActioned(object sender, RoutedEventArgs eventArgs)
+        private async void OnRenameWorkspaceActioned(object? sender, RoutedEventArgs eventArgs)
         {
             if (sender is MenuItem { CommandParameter: string path })
             {
@@ -369,8 +369,8 @@ namespace DocShelf.Desktop
                 return;
             }
 
-            var dialog = new WorkspaceNameWindow(workspace) { Owner = this };
-            if (dialog.ShowDialog() != true || string.Equals(workspace.CustomName, dialog.CustomName, StringComparison.Ordinal))
+            var dialog = new WorkspaceNameWindow(workspace);
+            if (!await dialog.ShowDialog<bool>(this) || string.Equals(workspace.CustomName, dialog.CustomName, StringComparison.Ordinal))
             {
                 return;
             }
@@ -379,7 +379,7 @@ namespace DocShelf.Desktop
             await SaveWorkspaces_async(renamed);
         }
 
-        private async void OnRemoveWorkspaceActioned(object sender, RoutedEventArgs eventArgs)
+        private async void OnRemoveWorkspaceActioned(object? sender, RoutedEventArgs eventArgs)
         {
             if (sender is MenuItem { CommandParameter: string path })
             {
@@ -443,9 +443,10 @@ namespace DocShelf.Desktop
             RefreshWorkspaceSnapshots(refreshExisting: true);
         }
 
-        private async void OnWorkspaceSelectionChangedActioned(object sender, RoutedPropertyChangedEventArgs<object> eventArgs)
+        private async void OnWorkspaceSelectionChangedActioned(object sender, SelectionChangedEventArgs eventArgs)
         {
-            if (!_syncingWorkspaceTree && eventArgs.NewValue is TreeViewItem { Tag: WorkspaceEntry { IsDirectory: false } entry }
+            if (!_syncingWorkspaceTree && eventArgs.AddedItems.OfType<TreeViewItem>().LastOrDefault() is
+                { Tag: WorkspaceEntry { IsDirectory: false } entry }
                 && (IsSettingsOrSupportOpen || !string.Equals(entry.Path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase))
                 && GetWorkspaceFor(entry.Path) is { } root)
             {
@@ -492,7 +493,7 @@ namespace DocShelf.Desktop
             }
         }
 
-        private async void OnEditWorkspaceExclusionsActioned(object sender, RoutedEventArgs eventArgs)
+        private async void OnEditWorkspaceExclusionsActioned(object? sender, RoutedEventArgs eventArgs)
         {
             await EditWorkspaceExclusions_async();
         }
@@ -505,10 +506,8 @@ namespace DocShelf.Desktop
             }
 
             var dialog = new WorkspaceExclusionsWindow(_workspaceExclusions.OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray())
-            {
-                Owner = this
-            };
-            if (dialog.ShowDialog() != true)
+            {};
+            if (!await dialog.ShowDialog<bool>(this))
             {
                 return;
             }

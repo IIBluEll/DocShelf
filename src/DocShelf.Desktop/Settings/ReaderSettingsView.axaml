@@ -1,0 +1,241 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="DocShelf.Desktop.ReaderSettingsView" Background="{DynamicResource ReaderSurface}" Foreground="{DynamicResource ReaderText}">
+    <Grid MaxWidth="960" Margin="18,14,18,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MaxHeight="620" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="4,0,0,13">
+            <TextBlock DockPanel.Dock="Left" Text="⚙"  FontSize="25" Foreground="{DynamicResource ReaderAccent}" Margin="0,0,11,0" VerticalAlignment="Center" />
+            <TextBlock Text="{DynamicResource UiSettings}" FontSize="26" FontWeight="Bold" VerticalAlignment="Center" />
+        </DockPanel>
+        <DockPanel Grid.Row="2" Margin="0,10,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="{DynamicResource UiCancel}" Click="OnCancelActioned" MinWidth="64" Margin="0,0,7,0" Classes="ReaderOutlineButton" />
+                <Button Content="{DynamicResource UiSave}" Click="OnSaveActioned" MinWidth="68" Classes="ReaderPrimaryButton" />
+            </StackPanel>
+            <Button DockPanel.Dock="Left" Content="{DynamicResource UiRestoreDefaults}" Click="OnRestoreDefaultsActioned" Classes="ReaderOutlineButton" />
+            <TextBlock x:Name="_saveErrorTxt" Foreground="{DynamicResource ReaderError}" Margin="9,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsVisible="false" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        </DockPanel>
+        <TabControl x:Name="_categoryTabs" Grid.Row="1" TabStripPlacement="Left" SelectedIndex="1" AutomationProperties.Name="{DynamicResource UiSettingsCategories}" SelectionChanged="OnCategoryChangedActioned">
+            <TabItem Header="{DynamicResource UiGeneral}" Tag="⚙" Classes="SettingsCategory">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource UiGeneral}" Classes="SettingTitle" />
+                        <TextBlock Text="{DynamicResource UiGeneralDescription}" Margin="0,0,0,12" Classes="SettingDescription" />
+                        <Border Classes="SettingSeparator" />
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiLanguage}" Classes="SettingLabel" />
+                            <ComboBox x:Name="_languageDrop" AutomationProperties.Name="{DynamicResource UiLanguage}">
+                                <ComboBoxItem Content="{DynamicResource UiWindowsDisplayLanguage}" />
+                                <ComboBoxItem Content="{DynamicResource UiKorean}" />
+                                <ComboBoxItem Content="{DynamicResource UiEnglish}" />
+                            </ComboBox>
+                        </DockPanel>
+                        <TextBlock Text="{DynamicResource UiLanguageHint}" Margin="0,0,0,4" Classes="SettingDescription" />
+                        <Border Classes="SettingSeparator" />
+                        <CheckBox x:Name="_restoreSessionCheck" Content="{DynamicResource UiRestoreSession}" Margin="0,5,0,4" />
+                        <TextBlock Text="{DynamicResource UiRestoreSessionHint}" Margin="24,0,0,8" Classes="SettingDescription" />
+                        <Border Classes="SettingSeparator" />
+                        <CheckBox x:Name="_autoRefreshCheck" Content="{DynamicResource UiAutoRefresh}" Margin="0,5,0,4" />
+                        <TextBlock Text="{DynamicResource UiAutoRefreshHint}" Margin="24,0,0,0" Classes="SettingDescription" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="{DynamicResource UiAppearance}" Tag="◐" Classes="SettingsCategory">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource UiAppearance}" Classes="SettingTitle" />
+                        <TextBlock Text="{DynamicResource UiAppearanceDescription}" Margin="0,0,0,7" Classes="SettingDescription" />
+                        <Border Classes="SettingSeparator" />
+                        <TextBlock Text="{DynamicResource UiTheme}" FontWeight="SemiBold" Margin="0,2,0,7" />
+                        <UniformGrid Columns="3" Margin="-3,0,-3,0">
+                            <RadioButton x:Name="_lightThemeBtn" GroupName="ReaderThemeChoice" AutomationProperties.Name="{DynamicResource UiLight}" Classes="ThemeChoice">
+                                <StackPanel>
+                                    <TextBlock Text="·"  FontSize="17" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                    <TextBlock Text="{DynamicResource UiLight}" TextAlignment="Center" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="_darkThemeBtn" GroupName="ReaderThemeChoice" AutomationProperties.Name="{DynamicResource UiDark}" Classes="ThemeChoice">
+                                <StackPanel>
+                                    <TextBlock Text="·"  FontSize="17" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                    <TextBlock Text="{DynamicResource UiDark}" TextAlignment="Center" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="_systemThemeBtn" GroupName="ReaderThemeChoice" AutomationProperties.Name="{DynamicResource UiFollowSystem}" Classes="ThemeChoice">
+                                <StackPanel>
+                                    <TextBlock Text="◐"  FontSize="17" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                    <TextBlock Text="{DynamicResource UiFollowSystem}" TextAlignment="Center" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </RadioButton>
+                        </UniformGrid>
+                        <Border Classes="SettingSeparator" />
+                        <TextBlock Text="{DynamicResource UiAccentColor}" FontWeight="SemiBold" Margin="0,2,0,4" />
+                        <TextBlock Text="{DynamicResource UiAccentColorHint}" Margin="0,0,0,7" Classes="SettingDescription" />
+                        <WrapPanel>
+                            <RadioButton x:Name="_purpleAccentBtn" GroupName="ReaderAccentChoice" Background="#755BE8" AutomationProperties.Name="{DynamicResource UiPurple}" Classes="AccentChoice" ToolTip.Tip="{DynamicResource UiPurple}" />
+                            <RadioButton x:Name="_blueAccentBtn" GroupName="ReaderAccentChoice" Background="#6996EF" AutomationProperties.Name="{DynamicResource UiBlue}" Classes="AccentChoice" ToolTip.Tip="{DynamicResource UiBlue}" />
+                            <RadioButton x:Name="_skyAccentBtn" GroupName="ReaderAccentChoice" Background="#7ABAF2" AutomationProperties.Name="{DynamicResource UiSkyBlue}" Classes="AccentChoice" ToolTip.Tip="{DynamicResource UiSkyBlue}" />
+                            <RadioButton x:Name="_mintAccentBtn" GroupName="ReaderAccentChoice" Background="#67C89E" AutomationProperties.Name="{DynamicResource UiMint}" Classes="AccentChoice" ToolTip.Tip="{DynamicResource UiMint}" />
+                            <RadioButton x:Name="_oliveAccentBtn" GroupName="ReaderAccentChoice" Background="#ACC577" AutomationProperties.Name="{DynamicResource UiOlive}" Classes="AccentChoice" ToolTip.Tip="{DynamicResource UiOlive}" />
+                            <RadioButton x:Name="_orangeAccentBtn" GroupName="ReaderAccentChoice" Background="#F3A363" AutomationProperties.Name="{DynamicResource UiOrange}" Classes="AccentChoice" ToolTip.Tip="{DynamicResource UiOrange}" />
+                            <RadioButton x:Name="_pinkAccentBtn" GroupName="ReaderAccentChoice" Background="#EF7DA7" AutomationProperties.Name="{DynamicResource UiPink}" Classes="AccentChoice" ToolTip.Tip="{DynamicResource UiPink}" />
+                            <RadioButton x:Name="_lilacAccentBtn" GroupName="ReaderAccentChoice" Background="#B987ED" AutomationProperties.Name="{DynamicResource UiLilac}" Classes="AccentChoice" ToolTip.Tip="{DynamicResource UiLilac}" />
+                        </WrapPanel>
+                        <Border Classes="SettingSeparator" />
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiBodyFont}" Classes="SettingLabel" />
+                            <ComboBox x:Name="_fontDrop" AutomationProperties.Name="{DynamicResource UiBodyFont}">
+                                <ComboBoxItem Content="{DynamicResource UiSystemFont}" />
+                                <ComboBoxItem Content="{DynamicResource UiSansSerif}" />
+                                <ComboBoxItem Content="{DynamicResource UiSerif}" />
+                            </ComboBox>
+                        </DockPanel>
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiFontSize}" Classes="SettingLabel" />
+                            <TextBlock x:Name="_fontSizeTxt" DockPanel.Dock="Right" Classes="SettingValue" />
+                            <Slider x:Name="_fontSizeSlider" Minimum="12" Maximum="26" TickFrequency="1" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource UiBodyFontSize}" />
+                        </DockPanel>
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiContentWidth}" Classes="SettingLabel" />
+                            <TextBlock x:Name="_contentWidthTxt" DockPanel.Dock="Right" Classes="SettingValue" />
+                            <Slider x:Name="_contentWidthSlider" Minimum="600" Maximum="1600" TickFrequency="20" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource UiBodyMaxWidth}" />
+                        </DockPanel>
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiCodeFont}" Classes="SettingLabel" />
+                            <ComboBox x:Name="_codeFontDrop" AutomationProperties.Name="{DynamicResource UiCodeFont}">
+                                <ComboBoxItem Content="Consolas" />
+                                <ComboBoxItem Content="Cascadia Code" />
+                            </ComboBox>
+                        </DockPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="{DynamicResource UiDocumentDisplay}" Tag="▤" Classes="SettingsCategory">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource UiDocumentDisplay}" Classes="SettingTitle" />
+                        <TextBlock Text="{DynamicResource UiDocumentDisplayHint}" Margin="0,0,0,7" Classes="SettingDescription" />
+                        <Border Classes="SettingSeparator" />
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiDocumentStyle}" Classes="SettingLabel" />
+                            <ComboBox x:Name="_styleDrop" AutomationProperties.Name="{DynamicResource UiDocumentStyle}">
+                                <ComboBoxItem Content="Clean" />
+                                <ComboBoxItem Content="Developer" />
+                                <ComboBoxItem Content="Paper" />
+                            </ComboBox>
+                        </DockPanel>
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiLineHeight}" Classes="SettingLabel" />
+                            <TextBlock x:Name="_lineHeightTxt" DockPanel.Dock="Right" Classes="SettingValue" />
+                            <Slider x:Name="_lineHeightSlider" Minimum="1.2" Maximum="2.2" TickFrequency="0.1" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource UiBodyLineHeight}" />
+                        </DockPanel>
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiCodeTheme}" Classes="SettingLabel" />
+                            <ComboBox x:Name="_codeThemeDrop" AutomationProperties.Name="{DynamicResource UiCodeTheme}">
+                                <ComboBoxItem Content="{DynamicResource UiFollowDocument}" />
+                                <ComboBoxItem Content="{DynamicResource UiLight}" />
+                                <ComboBoxItem Content="{DynamicResource UiDark}" />
+                            </ComboBox>
+                        </DockPanel>
+                        <Border Classes="SettingSeparator" />
+                        <CheckBox x:Name="_tocCheck" Content="{DynamicResource UiShowOutlineAutomatically}" Margin="0,5,0,4" />
+                        <CheckBox x:Name="_lineNumbersCheck" Content="{DynamicResource UiShowCodeLineNumbers}" Margin="0,5,0,4" />
+                        <CheckBox x:Name="_keepExportHighlightCheck" Content="{DynamicResource UiKeepHighlightOnExport}" Margin="0,5,0,4" />
+                        <TextBlock Text="{DynamicResource UiKeepHighlightDefaultHint}" Margin="24,0,0,5" Classes="SettingDescription" />
+                        <Border x:Name="_samplePanel" CornerRadius="7" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="1" Margin="0,12,0,0" Padding="12">
+                            <StackPanel>
+                                <TextBlock x:Name="_sampleHeadingTxt" Text="{DynamicResource UiDocumentPreview}" FontWeight="SemiBold" Margin="0,0,0,5" />
+                                <TextBlock x:Name="_sampleBodyTxt" Text="{DynamicResource UiDocumentPreviewHint}" TextWrapping="Wrap" />
+                                <Border x:Name="_sampleCodePanel" CornerRadius="4" Padding="9,4" Margin="0,8,0,0">
+                                    <TextBlock x:Name="_sampleCodeTxt" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="{DynamicResource UiWorkspaces}" Tag="▱" Classes="SettingsCategory">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource UiWorkspaces}" Classes="SettingTitle" />
+                        <TextBlock Text="{DynamicResource UiManageWorkspacesHint}" Margin="0,0,0,8" Classes="SettingDescription" />
+                        <Border Classes="SettingSeparator" />
+                        <WrapPanel Margin="0,3,0,8">
+                            <Button x:Name="_addWorkspaceBtn" Content="{DynamicResource UiAdd}" Click="OnAddWorkspaceActioned" Margin="0,0,6,4" Classes="ReaderPrimaryButton" />
+                            <Button x:Name="_renameWorkspaceBtn" Content="{DynamicResource UiRenameWorkspace}" Click="OnRenameWorkspaceActioned" Margin="0,0,6,4" Classes="ReaderOutlineButton" />
+                            <Button x:Name="_removeWorkspaceBtn" Content="{DynamicResource UiRemoveWorkspace}" Click="OnRemoveWorkspaceActioned" Margin="0,0,6,4" Classes="ReaderOutlineButton" />
+                            <Button x:Name="_excludedFoldersBtn" Content="{DynamicResource UiExcludedFoldersButton}" Click="OnEditExclusionsActioned" Margin="0,0,0,4" Classes="ReaderOutlineButton" />
+                        </WrapPanel>
+                        <TextBlock x:Name="_emptyWorkspaceTxt" Text="{DynamicResource UiNoWorkspaces}" Classes="SettingDescription" />
+                        <ListBox x:Name="_workspaceList" AutomationProperties.Name="{DynamicResource UiRegisteredWorkspaces}" MaxHeight="300" Padding="4" SelectedValueBinding="{Binding Path}" Background="{DynamicResource ReaderSidebar}" Foreground="{DynamicResource ReaderText}" BorderBrush="{DynamicResource ReaderBorder}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnWorkspaceSelectionChangedActioned">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="3,5" ToolTip.Tip="{Binding Path}">
+                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Path}" Foreground="{DynamicResource ReaderMuted}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="{DynamicResource UiShortcuts}" Tag="⌨" Classes="SettingsCategory">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource UiShortcuts}" Classes="SettingTitle" />
+                        <Border Classes="SettingSeparator" />
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Right" Text="{DynamicResource ShortcutOpen}" Classes="ShortcutKey" />
+                            <TextBlock Text="{DynamicResource UiOpenFile}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Right" Text="{DynamicResource ShortcutSearch}" Classes="ShortcutKey" />
+                            <TextBlock Text="{DynamicResource UiSearchWorkspaces}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Right" Text="{DynamicResource ShortcutFind}" Classes="ShortcutKey" />
+                            <TextBlock Text="{DynamicResource UiFindDocument}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Right" Text="{DynamicResource ShortcutToggleSidebar}" Classes="ShortcutKey" />
+                            <TextBlock Text="{DynamicResource UiToggleWorkspaces}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Right" Text="{DynamicResource ShortcutClose}" Classes="ShortcutKey" />
+                            <TextBlock Text="{DynamicResource UiCloseCurrentTab}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Right" Text="{DynamicResource ShortcutNextTab}" Classes="ShortcutKey" />
+                            <TextBlock Text="{DynamicResource UiNextTab}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Right" Text="{DynamicResource ShortcutPreviousTab}" Classes="ShortcutKey" />
+                            <TextBlock Text="{DynamicResource UiPreviousTab}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Right" Text="{DynamicResource ShortcutReopenTab}" Classes="ShortcutKey" />
+                            <TextBlock Text="{DynamicResource UiReopenTab}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Right" Text="F5" Classes="ShortcutKey" />
+                            <TextBlock Text="{DynamicResource UiRefreshCurrentDocument}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="{DynamicResource UiAbout}" Tag="ⓘ" Classes="SettingsCategory">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource UiAbout}" Classes="SettingTitle" />
+                        <Border Classes="SettingSeparator" />
+                        <TextBlock Text="{DynamicResource UiAboutTagline}" FontSize="19" FontWeight="Bold" TextWrapping="Wrap" Margin="0,5,0,4" />
+                        <TextBlock x:Name="_versionTxt" Classes="SettingDescription" />
+                        <TextBlock Text="{DynamicResource UiAboutDescription}" TextWrapping="Wrap" LineHeight="22" MaxWidth="660" HorizontalAlignment="Left" Margin="0,14,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

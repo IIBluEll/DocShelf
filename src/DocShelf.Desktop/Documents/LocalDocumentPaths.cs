@@ -9,6 +9,8 @@ namespace DocShelf.Desktop
     internal static class LocalDocumentPaths
     {
         private const string PLAIN_TEXT_EXTENSION = ".txt";
+        private const int MACOS_GET_PATH = 50;
+        private const int MACOS_PATH_MAX = 1024;
 
         public static bool IsSupportedDocument(string path)
         {
@@ -25,6 +27,14 @@ namespace DocShelf.Desktop
 
         public static bool IsWithin(string root, string path)
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                string fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+                string fullPath = Path.GetFullPath(path);
+                string prefix = Path.EndsInDirectorySeparator(fullRoot) ? fullRoot : fullRoot + Path.DirectorySeparatorChar;
+                return fullPath.Equals(fullRoot, StringComparison.Ordinal) || fullPath.StartsWith(prefix, StringComparison.Ordinal);
+            }
+
             string relativePath = Path.GetRelativePath(root, path);
             return !Path.IsPathRooted(relativePath) && relativePath != ".."
                 && !relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
@@ -109,6 +119,47 @@ namespace DocShelf.Desktop
 
         private static void EnsureOpenedPathWithinRoot(SafeFileHandle handle, string root)
         {
+            string? finalPath;
+            if (OperatingSystem.IsWindows())
+            {
+                finalPath = GetWindowsPath(handle);
+            }
+            else if (OperatingSystem.IsMacOS())
+            {
+                var path = new byte[MACOS_PATH_MAX];
+                finalPath = GetMacFilePath(handle, MACOS_GET_PATH, path) == 0 ? DecodePath(path) : null;
+                if (ResolveMacPath(root, path) == IntPtr.Zero)
+                {
+                    finalPath = null;
+                }
+                else
+                {
+                    root = DecodePath(path);
+                }
+            }
+            else
+            {
+                finalPath = File.ResolveLinkTarget($"/proc/self/fd/{handle.DangerousGetHandle()}", false)?.FullName;
+            }
+
+            if (finalPath is null)
+            {
+                throw new UnauthorizedAccessException(AppText.Get("UiActualFileLocationUnknown"));
+            }
+            if (!IsWithin(root, finalPath))
+            {
+                throw new UnauthorizedAccessException(AppText.Get("UiOpenedFileOutsideAllowedPath"));
+            }
+        }
+
+        private static string DecodePath(byte[] path)
+        {
+            int length = Array.IndexOf(path, (byte)0);
+            return Encoding.UTF8.GetString(path, 0, length < 0 ? path.Length : length);
+        }
+
+        private static string? GetWindowsPath(SafeFileHandle handle)
+        {
             const string EXTENDED_PATH_PREFIX = @"\\?\";
             const string EXTENDED_UNC_PREFIX = @"\\?\UNC\";
             var buffer = new StringBuilder(512);
@@ -121,7 +172,7 @@ namespace DocShelf.Desktop
 
             if (length == 0 || length >= buffer.Capacity)
             {
-                throw new UnauthorizedAccessException(AppText.Get("UiActualFileLocationUnknown"));
+                return null;
             }
 
             string finalPath = buffer.ToString();
@@ -134,11 +185,26 @@ namespace DocShelf.Desktop
                 finalPath = finalPath.Substring(EXTENDED_PATH_PREFIX.Length);
             }
 
-            if (!IsWithin(root, finalPath))
-            {
-                throw new UnauthorizedAccessException(AppText.Get("UiOpenedFileOutsideAllowedPath"));
-            }
+            return finalPath;
         }
+
+        [DllImport("libSystem.B.dylib", EntryPoint = "fcntl", SetLastError = true)]
+        private static extern int GetMacFilePath(SafeFileHandle handle, int command,
+            IntPtr padding1, IntPtr padding2, IntPtr padding3, IntPtr padding4, IntPtr padding5, IntPtr padding6, [Out] byte[] path);
+
+        private static int GetMacFilePath(SafeFileHandle handle, int command, byte[] path)
+        {
+            // Darwin ARM64 reads variadic arguments from the stack. Fixed arguments fill x2–x7 first.
+            return RuntimeInformation.ProcessArchitecture == Architecture.Arm64
+                ? GetMacFilePath(handle, command, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, path)
+                : GetMacFilePathX64(handle, command, path);
+        }
+
+        [DllImport("libSystem.B.dylib", EntryPoint = "fcntl", SetLastError = true)]
+        private static extern int GetMacFilePathX64(SafeFileHandle handle, int command, [Out] byte[] path);
+
+        [DllImport("libSystem.B.dylib", EntryPoint = "realpath", SetLastError = true)]
+        private static extern IntPtr ResolveMacPath([MarshalAs(UnmanagedType.LPUTF8Str)] string path, [Out] byte[] resolvedPath);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern uint GetFinalPathNameByHandle(SafeFileHandle fileHandle, StringBuilder filePath, uint capacity, uint flags);

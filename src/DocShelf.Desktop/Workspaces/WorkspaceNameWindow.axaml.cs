@@ -1,5 +1,13 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
-using System.Windows;
 
 namespace DocShelf.Desktop
 {
@@ -7,9 +15,14 @@ namespace DocShelf.Desktop
     {
         private readonly string FOLDER_NAME;
 
-        internal WorkspaceNameWindow(RegisteredWorkspace workspace)
+        public WorkspaceNameWindow()
         {
             InitializeComponent();
+            FOLDER_NAME = string.Empty;
+        }
+
+        internal WorkspaceNameWindow(RegisteredWorkspace workspace) : this()
+        {
             FOLDER_NAME = RegisteredWorkspace.GetFolderName(workspace.Path);
             _workspacePathTxt.Text = workspace.Path;
             _workspaceNameInput.Text = workspace.DisplayName;
@@ -27,7 +40,7 @@ namespace DocShelf.Desktop
         {
             string? name = RegisteredWorkspace.NormalizeName(_workspaceNameInput.Text);
             CustomName = string.Equals(name, FOLDER_NAME, StringComparison.Ordinal) ? null : name;
-            DialogResult = true;
+            Close(true);
         }
     }
 }

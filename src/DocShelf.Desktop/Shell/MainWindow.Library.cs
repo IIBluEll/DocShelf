@@ -1,3 +1,13 @@
+using Avalonia.Automation;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -6,17 +16,12 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Input;
 
 namespace DocShelf.Desktop
 {
     public partial class MainWindow
     {
         private const int RECENT_DOCUMENT_LIMIT = 20;
-        public static RoutedCommand OpenLibraryDocumentCommand { get; } = new(nameof(OpenLibraryDocumentCommand), typeof(MainWindow));
-        public static RoutedCommand RemoveFavoriteDocumentCommand { get; } = new(nameof(RemoveFavoriteDocumentCommand), typeof(MainWindow));
 
         private readonly DocumentLibraryStore RECENT_STORE = new("recent.json");
         private readonly DocumentLibraryStore FAVORITES_STORE = new("favorites.json");
@@ -36,8 +41,6 @@ namespace DocShelf.Desktop
         private void InitializeDocumentLibrary()
         {
             _favoriteDocumentsList.ItemsSource = FAVORITE_DOCUMENTS;
-            CommandBindings.Add(new CommandBinding(OpenLibraryDocumentCommand, OnOpenLibraryDocumentActioned));
-            CommandBindings.Add(new CommandBinding(RemoveFavoriteDocumentCommand, OnRemoveFavoriteDocumentActioned));
         }
 
         private async Task LoadDocumentLibrary_async()
@@ -191,10 +194,10 @@ namespace DocShelf.Desktop
         private void UpdateDocumentLibraryControls()
         {
             UpdateHomeDocumentLists();
-            _recentDocumentsEmptyTxt.Visibility = RECENT_DOCUMENTS.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _recentDocumentsEmptyTxt.IsVisible = RECENT_DOCUMENTS.Count == 0;
             _recentDocumentsEmptyTxt.Text = !_documentLibraryInitialized ? AppText.Get("UiLoading")
                 : _recentDocumentsLoaded ? AppText.Get("UiNoRecentDocuments") : AppText.Get("UiRecentDocumentsLoadError");
-            _favoriteDocumentsEmptyTxt.Visibility = FAVORITE_DOCUMENTS.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _favoriteDocumentsEmptyTxt.IsVisible = FAVORITE_DOCUMENTS.Count == 0;
             _favoriteDocumentsEmptyTxt.Text = !_documentLibraryInitialized ? AppText.Get("UiLoading")
                 : _favoriteDocumentsLoaded ? AppText.Get("UiNoFavorites") : AppText.Get("UiFavoritesLoadError");
 
@@ -202,13 +205,13 @@ namespace DocShelf.Desktop
             _toggleFavoriteBtn.IsEnabled = !IsSettingsOrSupportOpen && _favoriteDocumentsLoaded && _readyPage is not null;
             _toggleFavoriteBtn.Content = isFavorite ? "★" : "☆";
             string label = isFavorite ? AppText.Get("UiRemoveCurrentFavorite") : AppText.Get("UiAddFavorite");
-            _toggleFavoriteBtn.ToolTip = label;
+            ToolTip.SetTip(_toggleFavoriteBtn, label);
             AutomationProperties.SetName(_toggleFavoriteBtn, label);
         }
 
-        private async void OnOpenLibraryDocumentActioned(object sender, ExecutedRoutedEventArgs eventArgs)
+        private async void OnOpenLibraryDocumentActioned(object sender, RoutedEventArgs eventArgs)
         {
-            if (eventArgs.Parameter is not DocumentLibraryEntry entry)
+            if (((sender as Button)?.CommandParameter ?? (sender as MenuItem)?.CommandParameter) is not DocumentLibraryEntry entry)
             {
                 return;
             }
@@ -238,7 +241,7 @@ namespace DocShelf.Desktop
 
         private void OnRemoveStandaloneDocumentActioned(object sender, RoutedEventArgs eventArgs)
         {
-            if (!_standaloneDocumentsLoaded || sender is not FrameworkElement { DataContext: HomeDocumentRow row }
+            if (!_standaloneDocumentsLoaded || sender is not Control { DataContext: HomeDocumentRow row }
                 || FindLibraryEntry(STANDALONE_DOCUMENTS, row.Entry.Path) is not { } entry)
             {
                 return;
@@ -271,9 +274,9 @@ namespace DocShelf.Desktop
             SaveDocumentLibrary();
         }
 
-        private void OnRemoveFavoriteDocumentActioned(object sender, ExecutedRoutedEventArgs eventArgs)
+        private void OnRemoveFavoriteDocumentMenuActioned(object sender, RoutedEventArgs eventArgs)
         {
-            if (eventArgs.Parameter is DocumentLibraryEntry entry && FindLibraryEntry(FAVORITE_DOCUMENTS, entry.Path) is { } favorite)
+            if (((sender as Button)?.CommandParameter ?? (sender as MenuItem)?.CommandParameter) is DocumentLibraryEntry entry && FindLibraryEntry(FAVORITE_DOCUMENTS, entry.Path) is { } favorite)
             {
                 RemoveFavoriteDocument(favorite);
             }

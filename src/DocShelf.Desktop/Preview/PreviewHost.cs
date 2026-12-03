@@ -6,117 +6,124 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.Wpf;
+using Avalonia.Controls;
+using Avalonia.Platform;
 
 namespace DocShelf.Desktop
 {
     internal sealed class PreviewHost : IDisposable
     {
-        private const string PREVIEW_HEADERS = "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n"
-            + "Content-Security-Policy: default-src 'none'; script-src https://docshelf.invalid/app/; "
-            + "style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; base-uri 'none'; form-action 'none'";
-
-        private static readonly IReadOnlyDictionary<string, (string Path, string Type)> APP_ASSETS =
-            new Dictionary<string, (string, string)>(StringComparer.Ordinal)
-            {
-                ["/app/viewer.css"] = ("viewer.css", "text/css; charset=utf-8"),
-                ["/app/viewer.js"] = ("viewer.js", "text/javascript; charset=utf-8"),
-                ["/app/mermaid.min.js"] = ("vendor/mermaid.min.js", "text/javascript; charset=utf-8"),
-                ["/app/highlight.min.js"] = ("vendor/highlight.min.js", "text/javascript; charset=utf-8")
-            };
-
-        private readonly WebView2 BROWSER;
-        private Task? _initialization;
+        private readonly NativeWebView BROWSER;
+        private static readonly Uri BLANK_URI = new("about:blank");
+        private DirectoryInfo? _previewFolder;
+        private Uri? _address;
         private PreviewPage? _page;
         private PendingExport? _pendingExport;
-        private ulong _navigationId;
         private bool _disposed;
 
+        public event Action<string>? ShortcutPressed;
         public event Action<PreviewPage>? Ready;
         public event Action<PreviewPage>? Failed;
         public event Action<PreviewPage, ReadingPosition>? PositionChanged;
         public event Action<PreviewPage, PreviewLink>? LinkActivated;
         public event Action<PreviewPage, string>? CodeCopyRequested;
 
-        public PreviewHost(WebView2 browser)
+        public PreviewHost(NativeWebView browser)
         {
             BROWSER = browser;
+            BROWSER.EnvironmentRequested += (_, args) =>
+            {
+                args.EnableDevTools = false;
+                if (args is AppleWKWebViewEnvironmentRequestedEventArgs apple)
+                {
+                    apple.NonPersistentDataStore = true;
+                }
+                else if (args is WindowsWebView2EnvironmentRequestedEventArgs windows)
+                {
+                    windows.UserDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "DocShelf", "WebView2");
+                }
+            };
+            BROWSER.NavigationStarted += OnNavigatingActioned;
+            BROWSER.NavigationCompleted += OnNavigationCompletedActioned;
+            BROWSER.NewWindowRequested += (_, args) => args.Handled = true;
+            BROWSER.WebMessageReceived += OnMessageReceivedActioned;
+            BROWSER.ProcessTerminated += (_, _) =>
+            {
+                _pendingExport?.Completion.TrySetException(new InvalidOperationException(AppText.Get("UiPreviewClosedDuringExport")));
+                if (_page is { } page)
+                {
+                    Failed?.Invoke(page);
+                }
+            };
         }
 
         private sealed record ExportRenderResult(string? Html, int FailedDiagrams, int MissingImages);
         private sealed record PendingExport(string Id, bool Print, TaskCompletionSource<ExportRenderResult> Completion);
         private sealed record PrintLayout(DocumentAppearance Appearance, double ContentHeight, string PageStyle);
 
-        public async Task EnsureReady_async()
-        {
-            try
-            {
-                await (_initialization ??= Initialize_async());
-            }
-            catch
-            {
-                _initialization = null;
-                throw;
-            }
-        }
-
-        private async Task Initialize_async()
-        {
-            string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DocShelf", "WebView2");
-            CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(userDataFolder: profile);
-            if (_disposed)
-            {
-                return;
-            }
-
-            await BROWSER.EnsureCoreWebView2Async(environment);
-            if (_disposed)
-            {
-                return;
-            }
-
-            CoreWebView2 preview = BROWSER.CoreWebView2;
-            preview.Settings.AreHostObjectsAllowed = false;
-            preview.Settings.AreDefaultContextMenusEnabled = false;
-            preview.Settings.AreDevToolsEnabled = false;
-            preview.Settings.IsBuiltInErrorPageEnabled = false;
-            preview.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
-            preview.WebResourceRequested += OnResourceRequestedActioned;
-            preview.NavigationStarting += OnNavigatingActioned;
-            preview.FrameNavigationStarting += (_, eventArgs) => eventArgs.Cancel = true;
-            preview.NewWindowRequested += (_, eventArgs) => eventArgs.Handled = true;
-            preview.DownloadStarting += (_, eventArgs) => eventArgs.Cancel = true;
-            preview.NavigationCompleted += OnNavigationCompletedActioned;
-            preview.WebMessageReceived += OnMessageReceivedActioned;
-            preview.ProcessFailed += (_, _) => _pendingExport?.Completion.TrySetException(
-                new InvalidOperationException(AppText.Get("UiPreviewClosedDuringExport")));
-        }
-
-        public void Show(PreviewPage page)
+        public async Task Show_async(PreviewPage page, CancellationToken token)
         {
             _pendingExport?.Completion.TrySetCanceled();
-            _navigationId = 0;
+            string html = await Task.Run(() => PreviewContent.Build(page, token), token);
+            token.ThrowIfCancellationRequested();
+            Uri address = BLANK_URI;
+            if (OperatingSystem.IsWindows())
+            {
+                DirectoryInfo folder = _previewFolder ??= Directory.CreateTempSubdirectory("DocShelf-preview-");
+                string path = Path.Combine(folder.FullName, page.Id + ".html");
+                try
+                {
+                    await File.WriteAllTextAsync(path, html, token);
+                    token.ThrowIfCancellationRequested();
+                    address = new Uri(path);
+                }
+                catch
+                {
+                    DeletePreviewFile(path);
+                    throw;
+                }
+            }
+
+            Uri? previous = _address;
             _page = page;
-            BROWSER.CoreWebView2.Navigate(page.Address);
+            _address = address;
+            if (address.IsFile)
+            {
+                BROWSER.Navigate(address);
+            }
+            else
+            {
+                BROWSER.NavigateToString(html, BLANK_URI);
+            }
+            if (previous is { IsFile: true })
+            {
+                DeletePreviewFile(previous.LocalPath);
+            }
         }
 
         public void Clear()
         {
             _pendingExport?.Completion.TrySetCanceled();
-            _navigationId = 0;
+            Uri? address = _address;
             _page = null;
-            if (_initialization?.IsCompletedSuccessfully != true)
+            _address = null;
+            BROWSER.Navigate(BLANK_URI);
+            if (address is { IsFile: true })
             {
-                return;
+                DeletePreviewFile(address.LocalPath);
             }
+        }
 
+        private static void DeletePreviewFile(string path)
+        {
             try
             {
-                BROWSER.CoreWebView2?.Navigate("about:blank");
+                File.Delete(path);
             }
-            catch (Exception exception) when (exception is InvalidOperationException or COMException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
+                // A previous navigation may still have the file open. Retry when closing.
             }
         }
 
@@ -125,7 +132,7 @@ namespace DocShelf.Desktop
             if (_page is not null)
             {
                 string argument = JsonSerializer.Serialize(anchor);
-                await BROWSER.CoreWebView2.ExecuteScriptAsync($"window.DocShelfView?.jumpToHeading({argument})");
+                await BROWSER.InvokeScript($"window.DocShelfView?.jumpToHeading({argument})");
             }
         }
 
@@ -138,8 +145,17 @@ namespace DocShelf.Desktop
 
             try
             {
-                string result = await BROWSER.CoreWebView2.ExecuteScriptAsync("window.DocShelfView?.getReadingPosition()");
-                return JsonSerializer.Deserialize<ReadingPosition>(result);
+                string? result = await BROWSER.InvokeScript("JSON.stringify(window.DocShelfView?.getReadingPosition())");
+                if (string.IsNullOrEmpty(result))
+                {
+                    return null;
+                }
+
+                if (result[0] == '"')
+                {
+                    result = JsonSerializer.Deserialize<string>(result);
+                }
+                return result is null ? null : JsonSerializer.Deserialize<ReadingPosition>(result);
             }
             catch (Exception exception) when (exception is InvalidOperationException or COMException or JsonException)
             {
@@ -147,81 +163,16 @@ namespace DocShelf.Desktop
             }
         }
 
-        private async void OnResourceRequestedActioned(object? sender, CoreWebView2WebResourceRequestedEventArgs eventArgs)
-        {
-            var browser = (CoreWebView2)sender!;
-            if (eventArgs.Request.Method != "GET" || !Uri.TryCreate(eventArgs.Request.Uri, UriKind.Absolute, out Uri? uri)
-                || uri.GetLeftPart(UriPartial.Authority) != PreviewPage.ORIGIN || uri.Query.Length != 0)
-            {
-                eventArgs.Response = browser.Environment.CreateWebResourceResponse(null, 403, "Forbidden", PREVIEW_HEADERS);
-                return;
-            }
-
-            PreviewPage? page = _page;
-            if (page is not null && eventArgs.ResourceContext == CoreWebView2WebResourceContext.Document && uri.AbsolutePath == page.Prefix)
-            {
-                var content = new MemoryStream(page.Html, writable: false);
-                eventArgs.Response = browser.Environment.CreateWebResourceResponse(content, 200, "OK", "Content-Type: text/html; charset=utf-8\r\n" + PREVIEW_HEADERS);
-                return;
-            }
-
-            using CoreWebView2Deferral deferral = eventArgs.GetDeferral();
-            FileStream? stream = null;
-            try
-            {
-                if (eventArgs.ResourceContext == CoreWebView2WebResourceContext.Image && page is not null
-                    && TryGetIndex(uri.AbsolutePath, page.Prefix + "image/", page.Images.Count, out int index))
-                {
-                    PreviewImage image = page.Images[index];
-                    stream = await Task.Run(() => LocalDocumentPaths.OpenRead(image.Path, page.AllowedRoot));
-                    if (!_disposed && page == _page)
-                    {
-                        eventArgs.Response = browser.Environment.CreateWebResourceResponse(stream, 200, "OK", $"Content-Type: {image.ContentType}\r\n" + PREVIEW_HEADERS);
-                        stream = null;
-                        return;
-                    }
-                }
-                else if ((eventArgs.ResourceContext is CoreWebView2WebResourceContext.Script or CoreWebView2WebResourceContext.Stylesheet)
-                    && APP_ASSETS.TryGetValue(uri.AbsolutePath, out var asset))
-                {
-                    string path = Path.Combine(AppContext.BaseDirectory, "WebAssets", asset.Path);
-                    stream = LocalDocumentPaths.OpenRead(path, null);
-                    eventArgs.Response = browser.Environment.CreateWebResourceResponse(stream, 200, "OK", $"Content-Type: {asset.Type}\r\nX-Content-Type-Options: nosniff");
-                    stream = null;
-                    return;
-                }
-
-                if (!_disposed)
-                {
-                    eventArgs.Response = browser.Environment.CreateWebResourceResponse(null, 404, "Not Found", PREVIEW_HEADERS);
-                }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or COMException)
-            {
-                if (!_disposed)
-                {
-                    eventArgs.Response = browser.Environment.CreateWebResourceResponse(null, 404, "Not Found", PREVIEW_HEADERS);
-                }
-            }
-            finally
-            {
-                stream?.Dispose();
-            }
-        }
-
         public async Task OpenFindBar_async(string findTerm)
         {
-            CoreWebView2 preview = BROWSER.CoreWebView2;
-            CoreWebView2FindOptions options = preview.Environment.CreateFindOptions();
-            options.FindTerm = findTerm;
-
-            await preview.Find.StartAsync(options);
+            string argument = JsonSerializer.Serialize(findTerm);
+            await BROWSER.InvokeScript($"window.DocShelfView?.openFind({argument})");
         }
 
         public async Task<bool> ContainsRenderedText_async(string findTerm)
         {
             string argument = JsonSerializer.Serialize(findTerm);
-            string result = await BROWSER.CoreWebView2.ExecuteScriptAsync($"window.DocShelfView?.containsRenderedText({argument})");
+            string? result = await BROWSER.InvokeScript($"window.DocShelfView?.containsRenderedText({argument})");
             return result != "false";
         }
 
@@ -230,7 +181,7 @@ namespace DocShelf.Desktop
             if (!_disposed && _page == page)
             {
                 string options = JsonSerializer.Serialize(appearance);
-                await BROWSER.CoreWebView2.ExecuteScriptAsync($"window.DocShelfView?.applyAppearance({options})");
+                await BROWSER.InvokeScript($"window.DocShelfView?.applyAppearance({options})");
             }
         }
 
@@ -241,30 +192,12 @@ namespace DocShelf.Desktop
             return new HtmlExportBody(id, result.Html!, result.FailedDiagrams);
         }
 
-        public bool SupportsPdfPageNumbers()
-        {
-            string version = BROWSER.CoreWebView2.Environment.BrowserVersionString;
-            return CoreWebView2Environment.CompareBrowserVersions(version, "131.0.0.0") >= 0;
-        }
+        public bool SupportsPdfPageNumbers() => OperatingSystem.IsWindows();
 
         public async Task<(int MissingImages, int FailedDiagrams)> PrintPdf_async(PreviewPage page, PdfExportOptions options,
             DocumentAppearance appearance, string outputPath, bool keepCodeHighlight, CancellationToken token)
         {
             EnsureExportPage(page, token);
-            const double MILLIMETERS_PER_INCH = 25.4;
-            CoreWebView2 preview = BROWSER.CoreWebView2;
-            CoreWebView2PrintSettings settings = preview.Environment.CreatePrintSettings();
-            settings.MediaSize = CoreWebView2PrintMediaSize.Custom;
-            settings.PageWidth = options.PaperWidth / MILLIMETERS_PER_INCH;
-            settings.PageHeight = options.PaperHeight / MILLIMETERS_PER_INCH;
-            settings.Orientation = options.Landscape ? CoreWebView2PrintOrientation.Landscape : CoreWebView2PrintOrientation.Portrait;
-            settings.MarginTop = options.MarginTop / MILLIMETERS_PER_INCH;
-            settings.MarginRight = options.MarginRight / MILLIMETERS_PER_INCH;
-            settings.MarginBottom = options.MarginBottom / MILLIMETERS_PER_INCH;
-            settings.MarginLeft = options.MarginLeft / MILLIMETERS_PER_INCH;
-            settings.ShouldPrintBackgrounds = true;
-            settings.ShouldPrintHeaderAndFooter = false;
-
             string paper = options.Letter ? "letter" : "A4";
             string orientation = options.Landscape ? "landscape" : "portrait";
             string numbers = options.PageNumbers
@@ -278,11 +211,21 @@ namespace DocShelf.Desktop
             {
                 ExportRenderResult result = await PrepareExport_async(id, page, keepCodeHighlight, layout, token);
                 EnsureExportPage(page, token);
-                bool printed = await preview.PrintToPdfAsync(outputPath, settings);
-                EnsureExportPage(page, token);
-                if (!printed)
+                if (OperatingSystem.IsMacOS() && BROWSER.TryGetPlatformHandle() is IAppleWKWebViewPlatformHandle apple)
                 {
-                    throw new IOException(AppText.Get("UiPdfGenerationFailed"));
+                    MacPdfPrinter.Save(apple, options, outputPath);
+                }
+                else
+                {
+                    using Stream pdf = await BROWSER.PrintToPdfStreamAsync();
+                    EnsureExportPage(page, token);
+                    if (!pdf.CanRead || pdf.CanSeek && pdf.Length == 0)
+                    {
+                        throw new IOException(AppText.Get("UiPdfGenerationFailed"));
+                    }
+
+                    using var output = File.Create(outputPath);
+                    await pdf.CopyToAsync(output, token);
                 }
 
                 return (result.MissingImages, result.FailedDiagrams);
@@ -294,7 +237,7 @@ namespace DocShelf.Desktop
                     try
                     {
                         string argument = JsonSerializer.Serialize(id);
-                        await preview.ExecuteScriptAsync($"window.DocShelfView?.endDocumentExport({argument})");
+                        await BROWSER.InvokeScript($"window.DocShelfView?.endDocumentExport({argument})");
                     }
                     catch (Exception exception) when (exception is InvalidOperationException or COMException)
                     {
@@ -336,14 +279,18 @@ namespace DocShelf.Desktop
                     ExternalLinks = page.Links.Select(link => link.IsExternal ? link.Target : null).ToArray(),
                     PrintLayout = printLayout
                 });
-                string started = await BROWSER.CoreWebView2.ExecuteScriptAsync($"window.DocShelfView?.beginDocumentExport({options})");
+                string? started = await BROWSER.InvokeScript($"window.DocShelfView?.beginDocumentExport({options})");
                 EnsureExportPage(page, token);
                 if (started != "true")
                 {
                     throw new InvalidOperationException(AppText.Get("UiStartExportFailed"));
                 }
 
-                return await request.Completion.Task.WaitAsync(token);
+                return await request.Completion.Task.WaitAsync(TimeSpan.FromSeconds(30), token);
+            }
+            catch (TimeoutException exception)
+            {
+                throw new InvalidOperationException(AppText.Get("UiCreateExportBodyFailed"), exception);
             }
             finally
             {
@@ -375,43 +322,34 @@ namespace DocShelf.Desktop
             request.Completion.TrySetException(new InvalidOperationException(error ?? AppText.Get("UiCreateExportBodyFailed")));
         }
 
-        private static bool TryGetIndex(string path, string prefix, int count, out int index)
+        private void OnNavigatingActioned(object? sender, WebViewNavigationStartingEventArgs eventArgs)
         {
-            index = -1;
-            return path.StartsWith(prefix, StringComparison.Ordinal)
-                && int.TryParse(path.AsSpan(prefix.Length), out index) && index >= 0 && index < count;
+            eventArgs.Cancel = eventArgs.Request is { } uri && uri != (_address ?? BLANK_URI);
         }
 
-        private void OnNavigatingActioned(object? sender, CoreWebView2NavigationStartingEventArgs eventArgs)
+        private void OnNavigationCompletedActioned(object? sender, WebViewNavigationCompletedEventArgs eventArgs)
         {
-            eventArgs.Cancel = eventArgs.Uri != (_page?.Address ?? "about:blank");
-            if (!eventArgs.Cancel && _page is not null)
+            if (!eventArgs.IsSuccess && _page is { } page && (_address == eventArgs.Request || eventArgs.Request is null))
             {
-                _navigationId = eventArgs.NavigationId;
+                Failed?.Invoke(page);
             }
         }
 
-        private void OnNavigationCompletedActioned(object? sender, CoreWebView2NavigationCompletedEventArgs eventArgs)
-        {
-            if (!eventArgs.IsSuccess && eventArgs.NavigationId == _navigationId && _page is not null)
-            {
-                Failed?.Invoke(_page);
-            }
-        }
-
-        private void OnMessageReceivedActioned(object? sender, CoreWebView2WebMessageReceivedEventArgs eventArgs)
+        private void OnMessageReceivedActioned(object? sender, WebMessageReceivedEventArgs eventArgs)
         {
             PreviewPage? page = _page;
-            if (page is null || eventArgs.Source != page.Address)
+            if (page is null || eventArgs.Body is not { } body)
             {
                 return;
             }
 
             try
             {
-                using JsonDocument message = JsonDocument.Parse(eventArgs.WebMessageAsJson);
+                using JsonDocument message = JsonDocument.Parse(body);
                 JsonElement root = message.RootElement;
-                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out JsonElement type)
+                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("page", out JsonElement route)
+                    || route.ValueKind != JsonValueKind.String || route.GetString() != page.Id
+                    || !root.TryGetProperty("type", out JsonElement type)
                     || type.ValueKind != JsonValueKind.String)
                 {
                     return;
@@ -419,6 +357,9 @@ namespace DocShelf.Desktop
 
                 switch (type.GetString())
                 {
+                    case "shortcut" when root.TryGetProperty("key", out JsonElement key) && key.ValueKind == JsonValueKind.String:
+                        ShortcutPressed?.Invoke(key.GetString()!);
+                        break;
                     case "ready":
                         Ready?.Invoke(page);
                         break;
@@ -455,7 +396,23 @@ namespace DocShelf.Desktop
         {
             _disposed = true;
             _pendingExport?.Completion.TrySetCanceled();
-            BROWSER.Dispose();
+            BROWSER.NavigationStarted -= OnNavigatingActioned;
+            BROWSER.NavigationCompleted -= OnNavigationCompletedActioned;
+            BROWSER.WebMessageReceived -= OnMessageReceivedActioned;
+            if (_previewFolder is { Exists: true } folder)
+            {
+                foreach (FileInfo file in folder.EnumerateFiles("*.html"))
+                {
+                    DeletePreviewFile(file.FullName);
+                }
+                try
+                {
+                    folder.Delete();
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
         }
     }
 }

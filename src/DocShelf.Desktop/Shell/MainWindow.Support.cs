@@ -1,7 +1,15 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Windows;
 
 namespace DocShelf.Desktop
 {
@@ -38,14 +46,14 @@ namespace DocShelf.Desktop
 
         private void OnOpenSupportLinkActioned(object sender, RoutedEventArgs eventArgs)
         {
-            _supportStatusTxt.Visibility = Visibility.Collapsed;
+            _supportStatusTxt.IsVisible = false;
             try
             {
                 Process.Start(new ProcessStartInfo(SUPPORT_URL) { UseShellExecute = true })?.Dispose();
             }
             catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
             {
-                _supportStatusTxt.Visibility = Visibility.Visible;
+                _supportStatusTxt.IsVisible = true;
             }
         }
     }

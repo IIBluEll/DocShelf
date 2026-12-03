@@ -1,0 +1,12 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="DocShelf.Desktop.WorkspaceNameWindow" Title="{DynamicResource UiRenameWorkspaceTitle}" Width="440" SizeToContent="Height" CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner" FontFamily="Segoe UI, Malgun Gothic, .AppleSystemUIFont, Apple SD Gothic Neo" FontSize="14" Background="{DynamicResource ReaderSurface}" Foreground="{DynamicResource ReaderText}" Loaded="OnLoadedActioned">
+    <StackPanel Margin="20">
+        <Label Content="{DynamicResource UiDisplayName}" Target="{Binding ElementName=_workspaceNameInput}" Foreground="{DynamicResource ReaderText}" FontWeight="SemiBold" Padding="0" Margin="0,0,0,6" />
+        <TextBox x:Name="_workspaceNameInput" AutomationProperties.Name="{DynamicResource UiWorkspaceDisplayName}" MinHeight="28" />
+        <TextBlock Text="{DynamicResource UiWorkspaceDefaultNameHint}" Foreground="{DynamicResource ReaderMuted}" TextWrapping="Wrap" Margin="0,8,0,0" />
+        <TextBlock x:Name="_workspacePathTxt" Foreground="{DynamicResource ReaderMuted}" TextTrimming="CharacterEllipsis" Margin="0,5,0,0" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="{DynamicResource UiCancel}" IsCancel="True" MinWidth="66" Margin="0,0,6,0" Classes="ReaderOutlineButton" />
+            <Button Content="{DynamicResource UiSave}" IsDefault="True" Click="OnSaveActioned" MinWidth="70" Classes="ReaderPrimaryButton" />
+        </StackPanel>
+    </StackPanel>
+</Window>

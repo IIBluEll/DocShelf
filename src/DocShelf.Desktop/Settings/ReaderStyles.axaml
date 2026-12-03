@@ -1,0 +1,299 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Styles.Resources>
+        <SolidColorBrush x:Key="ReaderSurface" Color="#FDFDFE" />
+        <SolidColorBrush x:Key="ReaderChrome" Color="#EDF0F3" />
+        <SolidColorBrush x:Key="ReaderSidebar" Color="#F4F7FA" />
+        <SolidColorBrush x:Key="ReaderInput" Color="#EBEFF3" />
+        <SolidColorBrush x:Key="ReaderBorder" Color="#DAE3EE" />
+        <SolidColorBrush x:Key="ReaderText" Color="#2E3B50" />
+        <SolidColorBrush x:Key="ReaderMuted" Color="#627692" />
+        <SolidColorBrush x:Key="ReaderHover" Color="#EAF0F7" />
+        <SolidColorBrush x:Key="ReaderSelected" Color="#DEE7F4" />
+        <SolidColorBrush x:Key="ReaderAccent" Color="#245A99" />
+        <SolidColorBrush x:Key="ReaderPrimary" Color="#303E52" />
+        <SolidColorBrush x:Key="ReaderPrimaryHover" Color="#425675" />
+        <SolidColorBrush x:Key="ReaderError" Color="#9B3328" />
+        <SolidColorBrush x:Key="ReaderSuccess" Color="#11824A" />
+    </Styles.Resources>
+    <Style Selector="Button">
+        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ReaderHover}" />
+    </Style>
+    <Style Selector="Button.ReaderPrimaryButton:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ReaderPrimaryHover}" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="TextBox">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="Background" Value="{DynamicResource ReaderInput}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ReaderBorder}" />
+    </Style>
+    <Style Selector="ComboBox">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="Background" Value="{DynamicResource ReaderInput}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ReaderBorder}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ReaderSelected}" />
+    </Style>
+    <Style Selector="Button[Tag=Active] /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ReaderSelected}" />
+    </Style>
+    <Style Selector="Button[Tag=DropReady] /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ReaderSelected}" />
+    </Style>
+    <Style Selector="RadioButton.ExportFormatCard">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+    </Style>
+    <Style Selector="Border.ExportDivider">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource ReaderBorder}" />
+        <Setter Property="Margin" Value="0,14" />
+    </Style>
+    <Style Selector="TextBlock.ExportDetail">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.SettingTitle">
+        <Setter Property="FontSize" Value="23" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style Selector="TextBlock.SettingDescription">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="DockPanel.SettingRow">
+        <Setter Property="Margin" Value="0,8" />
+        <Setter Property="MinHeight" Value="24" />
+    </Style>
+    <Style Selector="TextBlock.SettingLabel">
+        <Setter Property="Width" Value="108" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.SettingSeparator">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource ReaderBorder}" />
+        <Setter Property="Margin" Value="0,7" />
+    </Style>
+    <Style Selector="TextBlock.SettingValue">
+        <Setter Property="MinWidth" Value="57" />
+        <Setter Property="Margin" Value="9,0,0,0" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
+        <Setter Property="TextAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.ShortcutKey">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
+        <Setter Property="Margin" Value="12,0,0,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TabItem.SettingsCategory">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="Margin" Value="0,1" />
+    </Style>
+    <Style Selector="RadioButton.ThemeChoice">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="MinHeight" Value="68" />
+        <Setter Property="Margin" Value="3,0" />
+    </Style>
+    <Style Selector="RadioButton.AccentChoice">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Margin" Value="0,0,6,4" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="AccentSwatch" Width="25" Height="25" CornerRadius="13"
+                        Background="{TemplateBinding Background}" BorderThickness="2" BorderBrush="Transparent" />
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="RadioButton.AccentChoice:checked /template/ Border#AccentSwatch">
+        <Setter Property="BorderBrush" Value="{DynamicResource ReaderText}" />
+    </Style>
+    <Style Selector="RadioButton.AccentChoice:pointerover /template/ Border#AccentSwatch">
+        <Setter Property="Opacity" Value="0.8" />
+    </Style>
+    <Style Selector="RadioButton.AccentChoice:focus-visible /template/ Border#AccentSwatch">
+        <Setter Property="BorderBrush" Value="{DynamicResource ReaderAccent}" />
+    </Style>
+    <Style Selector="Button.ReaderPrimaryButton">
+        <Setter Property="Background" Value="{DynamicResource ReaderPrimary}" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.ReaderOutlineButton">
+        <Setter Property="BorderBrush" Value="{DynamicResource ReaderBorder}" />
+    </Style>
+    <Style Selector="RadioButton.ReaderNavigation">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="Padding" Value="10,7" />
+    </Style>
+    <Style Selector="TextBlock.ShellIcon">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.ShellShortcut">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="5,0,0,0" />
+    </Style>
+    <Style Selector="TextBlock.ShellSectionLabel">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.ShellEmptyText">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.ShellDivider">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource ReaderBorder}" />
+        <Setter Property="Margin" Value="0,4,0,9" />
+    </Style>
+    <Style Selector="Button.ShellRowButton">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="8,4" />
+    </Style>
+    <Style Selector="MenuItem.ShellMenuItem">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="9,5" />
+    </Style>
+    <Style Selector="ContextMenu.ShellContextMenu">
+        <Setter Property="Background" Value="{DynamicResource ReaderSidebar}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ReaderBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="MinWidth" Value="152" />
+    </Style>
+    <Style Selector="TreeViewItem.ShellTreeRow">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="PathIcon.SidebarDocumentIcon">
+        <Setter Property="Data" Value="M 3,1.5 H 10 L 15,6.5 V 15.5 H 3 Z M 10,1.5 V 6.5 H 15 M 6,9.5 H 12 M 6,12.5 H 12" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
+        <Setter Property="Width" Value="18" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="PathIcon.WorkspaceEntryIcon">
+        <Setter Property="Data" Value="M 3,1.5 H 10 L 15,6.5 V 15.5 H 3 Z M 10,1.5 V 6.5 H 15 M 6,9.5 H 12 M 6,12.5 H 12" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
+        <Setter Property="Width" Value="18" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TreeViewItem.WorkspaceTreeRow">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="Button.HomeCard">
+        <Setter Property="MinHeight" Value="125" />
+        <Setter Property="Margin" Value="5" />
+        <Setter Property="Padding" Value="9,16" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="Background" Value="{DynamicResource ReaderSidebar}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ReaderBorder}" />
+    </Style>
+    <Style Selector="Button.HomeAccentCard">
+        <Setter Property="MinHeight" Value="125" />
+        <Setter Property="Margin" Value="5" />
+        <Setter Property="Padding" Value="9,16" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="Background" Value="{DynamicResource ReaderSelected}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ReaderAccentBorder}" />
+    </Style>
+    <Style Selector="TextBlock.HomeCardIcon">
+        <Setter Property="FontSize" Value="26" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,0,11" />
+    </Style>
+    <Style Selector="TextBlock.HomeCardTitle">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.HomeCardDetail">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Margin" Value="0,5,0,0" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.HomeSectionTitle">
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.HomeListDivider">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource ReaderBorder}" />
+    </Style>
+    <Style Selector="Button.HomeListRow">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="MinHeight" Value="54" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="Margin" Value="0,1" />
+    </Style>
+    <Style Selector="TextBlock.HomeRowIcon">
+        <Setter Property="FontSize" Value="21" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,11,0" />
+    </Style>
+    <Style Selector="TextBlock.HomeRowTitle">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.HomeRowDetail">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
+        <Setter Property="Margin" Value="0,2,0,0" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="ListBoxItem.ReaderTab">
+        <Setter Property="ToolTip.Tip" Value="{Binding Path}" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
+    </Style>
+    <Style Selector="TreeViewItem.ReaderOutlineRow">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="RepeatButton.SidebarScrollPageButton">
+        <Setter Property="Focusable" Value="False" />
+    </Style>
+    <Style Selector="ScrollBar.SidebarScrollBar">
+        <Setter Property="Width" Value="10" />
+        <Setter Property="MinWidth" Value="0" />
+    </Style>
+    <Style Selector="RadioButton.ReaderModeButton">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+        <Setter Property="MinWidth" Value="53" />
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+</Styles>

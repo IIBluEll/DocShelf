@@ -1,9 +1,15 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
 
 namespace DocShelf.Desktop
 {
@@ -14,6 +20,10 @@ namespace DocShelf.Desktop
         private bool _updatingControls;
         private bool _workspaceBusy;
 
+        public ReaderSettingsView() : this(new ReaderSettings())
+        {
+        }
+
         internal ReaderSettingsView(ReaderSettings settings)
         {
             InitializeComponent();
@@ -22,11 +32,11 @@ namespace DocShelf.Desktop
                 _oliveAccentBtn, _orangeAccentBtn, _pinkAccentBtn, _lilacAccentBtn };
             foreach (RadioButton choice in THEME_CHOICES)
             {
-                choice.Checked += (_, _) => OnDraftChanged();
+                choice.IsCheckedChanged += (_, _) => OnDraftChanged();
             }
             foreach (RadioButton choice in ACCENT_CHOICES)
             {
-                choice.Checked += (_, _) => OnDraftChanged();
+                choice.IsCheckedChanged += (_, _) => OnDraftChanged();
             }
             foreach (ComboBox comboBox in new[] { _styleDrop, _fontDrop, _codeThemeDrop, _codeFontDrop })
             {
@@ -36,8 +46,7 @@ namespace DocShelf.Desktop
             {
                 slider.ValueChanged += (_, _) => OnDraftChanged();
             }
-            _lineNumbersCheck.Checked += (_, _) => OnDraftChanged();
-            _lineNumbersCheck.Unchecked += (_, _) => OnDraftChanged();
+            _lineNumbersCheck.IsCheckedChanged += (_, _) => OnDraftChanged();
             _versionTxt.Text = AppText.Format("UiVersion", typeof(ReaderSettingsView).Assembly.GetName().Version?.ToString(3));
             Populate(settings);
         }
@@ -58,7 +67,7 @@ namespace DocShelf.Desktop
         internal void ShowSaveError(string message)
         {
             _saveErrorTxt.Text = message;
-            _saveErrorTxt.Visibility = Visibility.Visible;
+            _saveErrorTxt.IsVisible = true;
         }
 
         internal void SetWorkspaces(IReadOnlyList<RegisteredWorkspace> workspaces, bool workspaceBusy)
@@ -71,8 +80,8 @@ namespace DocShelf.Desktop
                 _workspaceList.SelectedValue = selectedPath;
             }
 
-            _workspaceList.Visibility = workspaces.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-            _emptyWorkspaceTxt.Visibility = workspaces.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _workspaceList.IsVisible = !(workspaces.Count == 0);
+            _emptyWorkspaceTxt.IsVisible = workspaces.Count == 0;
             UpdateWorkspaceActions();
         }
 
@@ -155,7 +164,7 @@ namespace DocShelf.Desktop
             _sampleBodyTxt.FontSize = settings.FontSize;
             _sampleBodyTxt.LineHeight = settings.FontSize * settings.LineHeight;
             _sampleBodyTxt.MaxWidth = settings.ContentWidth * 0.6;
-            _sampleBodyTxt.HorizontalAlignment = HorizontalAlignment.Left;
+            _sampleBodyTxt.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
             _sampleBodyTxt.FontFamily = settings.Font switch
             {
                 READER_FONT.SANS_SERIF => new FontFamily("Malgun Gothic"),
@@ -180,7 +189,7 @@ namespace DocShelf.Desktop
 
         private void OnSaveActioned(object sender, RoutedEventArgs eventArgs)
         {
-            _saveErrorTxt.Visibility = Visibility.Collapsed;
+            _saveErrorTxt.IsVisible = false;
             SaveRequested?.Invoke(ReadDraft());
         }
 
@@ -197,9 +206,9 @@ namespace DocShelf.Desktop
         private void OnCategoryChangedActioned(object sender, SelectionChangedEventArgs eventArgs)
         {
             if (ReferenceEquals(sender, eventArgs.Source) && sender is TabControl tabs
-                && tabs.Template?.FindName("CategoryContentScroll", tabs) is ScrollViewer scrollViewer)
+                && (tabs.SelectedItem as TabItem)?.Content is ScrollViewer scrollViewer)
             {
-                scrollViewer.ScrollToTop();
+                scrollViewer.Offset = default;
             }
         }
 

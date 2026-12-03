@@ -1,3 +1,13 @@
+using Avalonia.Input.Platform;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -5,11 +15,6 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Markup;
-using System.Windows.Threading;
-using Microsoft.Win32;
 
 namespace DocShelf.Desktop
 {
@@ -34,7 +39,6 @@ namespace DocShelf.Desktop
 
             _appearanceSettings = _readerSettings;
             AppText.Apply(_readerSettings.Language);
-            Language = XmlLanguage.GetLanguage(AppText.LanguageCode);
             _darkAppearance = ReaderPalette.IsDark(_readerSettings.Theme);
             ReaderPalette.Apply(_darkAppearance, _readerSettings.Accent);
         }
@@ -61,13 +65,13 @@ namespace DocShelf.Desktop
             UpdateWorkspaceButtons();
             UpdateDocumentControls();
             UpdateDocumentLibraryControls();
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            Dispatcher.UIThread.Post(() =>
             {
                 if (!_isClosed && _settingsView == view)
                 {
                     view.FocusCategory();
                 }
-            }));
+            }, DispatcherPriority.Loaded);
         }
 
         private async void SaveReaderSettings(ReaderSettings settings)
@@ -134,10 +138,9 @@ namespace DocShelf.Desktop
             bool languageChanged = AppText.Apply(settings.Language);
             if (languageChanged)
             {
-                Language = XmlLanguage.GetLanguage(AppText.LanguageCode);
                 RefreshHomeWorkspaces();
                 ResetWorkspaceSearchResults();
-                _favoriteDocumentsList.Items.Refresh();
+                UpdateHomeDocumentLists();
             }
 
             if (previous.ShowToc != settings.ShowToc)
@@ -160,16 +163,16 @@ namespace DocShelf.Desktop
             await ApplyReaderAppearance_async(settings, updatePreview: false);
         }
 
-        private void OnSystemPreferenceChangedActioned(object sender, UserPreferenceChangedEventArgs eventArgs)
+        private void OnSystemPreferenceChangedActioned(object? sender, EventArgs eventArgs)
         {
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(async () =>
+            Dispatcher.UIThread.Post(async () =>
             {
                 if (!_isClosed && _appearanceSettings.Theme == APP_THEME.SYSTEM)
                 {
                     _settingsView?.UpdateSample(_appearanceSettings);
                     await ApplyReaderAppearance_async(_appearanceSettings, updatePreview: !IsSettingsOrSupportOpen);
                 }
-            }));
+            }, DispatcherPriority.Background);
         }
 
         private async Task ApplyReaderAppearance_async(ReaderSettings settings, bool updatePreview = true)
@@ -183,7 +186,7 @@ namespace DocShelf.Desktop
                 ReaderPalette.Apply(dark, settings.Accent);
             }
 
-            _documentWebView.DefaultBackgroundColor = dark ? System.Drawing.Color.FromArgb(20, 21, 30) : System.Drawing.Color.White;
+            RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
             if (updatePreview && _readyPage is { } page)
             {
                 await ApplyPreviewAppearance_async(page);
@@ -214,7 +217,7 @@ namespace DocShelf.Desktop
             }
         }
 
-        private void OnCopyCodeActioned(PreviewPage page, string code)
+        private async void OnCopyCodeActioned(PreviewPage page, string code)
         {
             if (_isClosed || page != _readyPage)
             {
@@ -223,7 +226,7 @@ namespace DocShelf.Desktop
 
             try
             {
-                Clipboard.SetText(code);
+                await Clipboard!.SetTextAsync(code);
                 SetDocumentStatus(AppText.Get("UiCodeCopied"));
             }
             catch (ExternalException)
@@ -241,7 +244,7 @@ namespace DocShelf.Desktop
         private void UpdateDocumentStatus()
         {
             bool watching = _watcher is not null && _readerSettings.AutoRefresh;
-            _watchIndicator.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, watching ? "ReaderSuccess" : "ReaderMuted");
+            _watchIndicator.SetResourceReference(Avalonia.Controls.Shapes.Shape.FillProperty, watching ? "ReaderSuccess" : "ReaderMuted");
             if (_readyPage is not null)
             {
                 string status = watching ? AppText.Get("UiWatchingDocument") : _readerSettings.AutoRefresh
@@ -254,7 +257,7 @@ namespace DocShelf.Desktop
         private void UpdateDocumentInfo()
         {
             _documentInfoTxt.Text = _readyPage is { } page
-                ? $"{page.EncodingName}  ·  {(page.IsPlainText ? "TXT" : "Markdown")}  ·  {_documentWebView.ZoomFactor:P0}" : string.Empty;
+                ? $"{page.EncodingName}  ·  {(page.IsPlainText ? "TXT" : "Markdown")}" : string.Empty;
         }
 
         private void OnRevealDocumentActioned(object sender, RoutedEventArgs eventArgs)
@@ -266,7 +269,23 @@ namespace DocShelf.Desktop
 
             try
             {
-                var startInfo = new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = false };
+                var startInfo = new ProcessStartInfo { UseShellExecute = false };
+                if (OperatingSystem.IsMacOS())
+                {
+                    startInfo.FileName = "open";
+                    startInfo.ArgumentList.Add("-R");
+                    startInfo.ArgumentList.Add(path);
+                }
+                else if (OperatingSystem.IsWindows())
+                {
+                    startInfo.FileName = "explorer.exe";
+                    startInfo.ArgumentList.Add("/select," + path);
+                }
+                else
+                {
+                    startInfo.FileName = "xdg-open";
+                    startInfo.ArgumentList.Add(Path.GetDirectoryName(path)!);
+                }
                 Process.Start(startInfo)?.Dispose();
             }
             catch (Win32Exception)
@@ -275,37 +294,5 @@ namespace DocShelf.Desktop
             }
         }
 
-        private void OnMinimizeWindowActioned(object sender, RoutedEventArgs eventArgs)
-        {
-            SystemCommands.MinimizeWindow(this);
-        }
-
-        private void OnMaximizeWindowActioned(object sender, RoutedEventArgs eventArgs)
-        {
-            if (WindowState == WindowState.Maximized)
-            {
-                SystemCommands.RestoreWindow(this);
-            }
-            else
-            {
-                SystemCommands.MaximizeWindow(this);
-            }
-        }
-
-        protected override void OnStateChanged(EventArgs eventArgs)
-        {
-            base.OnStateChanged(eventArgs);
-            if (_maximizeWindowBtn is { } button)
-            {
-                bool maximized = WindowState == WindowState.Maximized;
-                button.Content = maximized ? "❐" : "□";
-                button.SetResourceReference(AutomationProperties.NameProperty, maximized ? "UiRestoreWindow" : "UiMaximize");
-            }
-        }
-
-        private void OnCloseWindowActioned(object sender, RoutedEventArgs eventArgs)
-        {
-            SystemCommands.CloseWindow(this);
-        }
     }
 }

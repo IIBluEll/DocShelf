@@ -1,8 +1,17 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.Globalization;
 using System.IO;
-using System.Windows;
-using Microsoft.Win32;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace DocShelf.Desktop
 {
@@ -23,10 +32,13 @@ namespace DocShelf.Desktop
         private string Extension => IsPdf ? ".pdf" : ".html";
         internal DocumentExportRequest? Request { get; private set; }
 
-        internal DocumentExportWindow(string documentPath, DOCUMENT_STYLE style, bool pageNumbersSupported, bool keepCodeHighlight)
+        public DocumentExportWindow()
         {
             InitializeComponent();
-            MaxHeight = SystemParameters.WorkArea.Height;
+        }
+
+        internal DocumentExportWindow(string documentPath, DOCUMENT_STYLE style, bool pageNumbersSupported, bool keepCodeHighlight) : this()
+        {
             _styleDrop.SelectedIndex = (int)style;
             _highlightCheck.IsChecked = keepCodeHighlight;
             _pageNumbersCheck.IsChecked = pageNumbersSupported;
@@ -42,30 +54,31 @@ namespace DocShelf.Desktop
 
         private void OnFormatChangedActioned(object sender, RoutedEventArgs eventArgs)
         {
-            _pdfOptionsPanel.Visibility = IsPdf ? Visibility.Visible : Visibility.Collapsed;
-            _fileNameInput.Text = ApplyFileExtension(_fileNameInput.Text, keepHtm: false);
-            _validationTxt.Visibility = Visibility.Collapsed;
+            _pdfOptionsPanel.IsVisible = IsPdf;
+            _fileNameInput.Text = ApplyFileExtension(_fileNameInput.Text ?? string.Empty, keepHtm: false);
+            _validationTxt.IsVisible = false;
         }
 
-        private void OnBrowseFolderActioned(object sender, RoutedEventArgs eventArgs)
+        private async void OnBrowseFolderActioned(object sender, RoutedEventArgs eventArgs)
         {
-            var picker = new OpenFolderDialog { Title = AppText.Get("UiChooseSaveFolder") };
-            string folder = _folderInput.Text.Trim();
+            var picker = new FolderPickerOpenOptions { Title = AppText.Get("UiChooseSaveFolder") };
+            string? folder = _folderInput.Text?.Trim();
             if (Directory.Exists(folder))
             {
-                picker.InitialDirectory = folder;
+                picker.SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(folder);
             }
-            if (picker.ShowDialog(this) == true)
+            var folders = await StorageProvider.OpenFolderPickerAsync(picker);
+            if (folders.FirstOrDefault()?.TryGetLocalPath() is { } selected)
             {
-                _folderInput.Text = picker.FolderName;
-                _validationTxt.Visibility = Visibility.Collapsed;
+                _folderInput.Text = selected;
+                _validationTxt.IsVisible = false;
             }
         }
 
-        private void OnConfirmActioned(object sender, RoutedEventArgs eventArgs)
+        private async void OnConfirmActioned(object sender, RoutedEventArgs eventArgs)
         {
-            string name = _fileNameInput.Text.Trim();
-            string folder = _folderInput.Text.Trim();
+            string name = _fileNameInput.Text?.Trim() ?? string.Empty;
+            string folder = _folderInput.Text?.Trim() ?? string.Empty;
             if (name.Length == 0 || name.EndsWith('.') || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             {
                 ShowValidation(AppText.Get("UiInvalidFileName"));
@@ -105,14 +118,35 @@ namespace DocShelf.Desktop
             }
 
             bool overwrite = File.Exists(destination);
-            if (overwrite && MessageBox.Show(this, AppText.Format("UiOverwritePrompt", Path.GetFileName(destination)),
-                    AppText.Get("UiOverwriteTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            if (overwrite && !await ConfirmOverwrite_async(destination))
             {
                 return;
             }
 
             Request = new DocumentExportRequest(destination, pdf, _highlightCheck.IsChecked == true, overwrite);
-            DialogResult = true;
+            Close(true);
+        }
+
+        private async Task<bool> ConfirmOverwrite_async(string destination)
+        {
+            var dialog = new Window
+            {
+                Title = AppText.Get("UiOverwriteTitle"),
+                SizeToContent = SizeToContent.WidthAndHeight,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ShowInTaskbar = false,
+                CanResize = false
+            };
+            var cancel = new Button { Content = AppText.Get("UiCancel"), IsCancel = true };
+            var save = new Button { Content = AppText.Get("UiSave"), IsDefault = true };
+            cancel.Click += (_, _) => dialog.Close(false);
+            save.Click += (_, _) => dialog.Close(true);
+            var buttons = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, Children = { cancel, save } };
+            dialog.Content = new StackPanel { Margin = new Thickness(20), Spacing = 16, Children =
+                { new TextBlock { Text = AppText.Format("UiOverwritePrompt", Path.GetFileName(destination)),
+                    MaxWidth = 420, TextWrapping = TextWrapping.Wrap }, buttons } };
+            return await dialog.ShowDialog<bool>(this);
         }
 
         private string ApplyFileExtension(string name, bool keepHtm)
@@ -157,7 +191,7 @@ namespace DocShelf.Desktop
             return options;
         }
 
-        private static bool TryReadMargin(string input, out double margin)
+        private static bool TryReadMargin(string? input, out double margin)
         {
             return double.TryParse(input, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign
                 | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.CurrentCulture, out margin)
@@ -167,7 +201,7 @@ namespace DocShelf.Desktop
         private void ShowValidation(string message)
         {
             _validationTxt.Text = message;
-            _validationTxt.Visibility = Visibility.Visible;
+            _validationTxt.IsVisible = true;
         }
     }
 }

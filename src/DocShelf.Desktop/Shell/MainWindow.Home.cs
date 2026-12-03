@@ -1,8 +1,15 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.ComponentModel;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
 
 namespace DocShelf.Desktop
 {
@@ -61,28 +68,28 @@ namespace DocShelf.Desktop
 
             bool compact = eventArgs.NewSize.Width < COMPACT_HOME_WIDTH;
             _homeActionsGrid.Columns = compact ? 1 : 3;
-            _homeListsGapColumn.Width = new GridLength(compact ? 0 : 25);
-            _homeRecentColumn.Width = new GridLength(compact ? 0 : 1, compact ? GridUnitType.Pixel : GridUnitType.Star);
-            _homeListsDivider.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            _homeLists.ColumnDefinitions[1].Width = new GridLength(compact ? 0 : 25);
+            _homeLists.ColumnDefinitions[2].Width = new GridLength(compact ? 0 : 1, compact ? GridUnitType.Pixel : GridUnitType.Star);
+            _homeListsDivider.IsVisible = !(compact);
             _homeRecentPanel.Margin = compact ? new Thickness(0, 22, 0, 0) : new Thickness();
             Grid.SetColumn(_homeRecentPanel, compact ? 0 : 2);
             Grid.SetRow(_homeRecentPanel, compact ? 1 : 0);
         }
 
-        private void OnHomeDragOverActioned(object sender, DragEventArgs eventArgs)
+        private void OnHomeDragOverActioned(object? sender, DragEventArgs eventArgs)
         {
             OnDocumentDragOverActioned(sender, eventArgs);
-            ((Button)sender).Tag = eventArgs.Effects == DragDropEffects.Copy ? "DropReady" : null;
+            ((Button)sender!).Tag = eventArgs.DragEffects == DragDropEffects.Copy ? "DropReady" : null;
         }
 
-        private void OnHomeDragLeaveActioned(object sender, DragEventArgs eventArgs)
+        private void OnHomeDragLeaveActioned(object? sender, DragEventArgs eventArgs)
         {
-            ((Button)sender).Tag = null;
+            ((Button)sender!).Tag = null;
         }
 
-        private void OnHomeDropActioned(object sender, DragEventArgs eventArgs)
+        private void OnHomeDropActioned(object? sender, DragEventArgs eventArgs)
         {
-            ((Button)sender).Tag = null;
+            ((Button)sender!).Tag = null;
             OnDocumentDropActioned(sender, eventArgs);
         }
 
@@ -93,7 +100,7 @@ namespace DocShelf.Desktop
                 return;
             }
 
-            if (_workspaceSidebar.Visibility != Visibility.Visible)
+            if (!_workspaceSidebar.IsVisible)
             {
                 ToggleWorkspaceSidebar();
             }
@@ -121,9 +128,9 @@ namespace DocShelf.Desktop
 
             _homeWorkspacesList.ItemsSource = rows;
             _homeWorkspacesTitleTxt.Text = AppText.Format("UiWorkspacesTotal", rows.Length);
-            Visibility empty = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            _homeWorkspacesEmptyTxt.Visibility = empty;
-            _workspaceSidebarEmptyTxt.Visibility = empty;
+            bool empty = rows.Length == 0;
+            _homeWorkspacesEmptyTxt.IsVisible = empty;
+            _workspaceSidebarEmptyTxt.IsVisible = empty;
         }
 
         private void UpdateHomeWorkspaceCount(string path, WorkspaceSnapshot snapshot)
@@ -147,7 +154,7 @@ namespace DocShelf.Desktop
                 .Select(entry => new HomeDocumentRow(entry, null, !IsSettingsOrSupportOpen && string.Equals(entry.Path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase)
                     ? "Active" : null)).ToArray();
             _standaloneDocumentsList.ItemsSource = standalone;
-            _standaloneEmptyTxt.Visibility = standalone.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _standaloneEmptyTxt.IsVisible = standalone.Length == 0;
             _standaloneEmptyTxt.Text = !_documentLibraryInitialized ? AppText.Get("UiLoading")
                 : _standaloneDocumentsLoaded ? AppText.Get("UiNoStandaloneDocuments") : AppText.Get("UiStandaloneLoadError");
         }

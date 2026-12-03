@@ -1,11 +1,23 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.Linq;
-using System.Windows;
 
 namespace DocShelf.Desktop
 {
     public partial class WorkspaceExclusionsWindow : Window
     {
+        public WorkspaceExclusionsWindow() : this(WorkspaceStore.DefaultExcludedDirectories.ToArray())
+        {
+        }
+
         public WorkspaceExclusionsWindow(string[] names)
         {
             InitializeComponent();
@@ -22,7 +34,7 @@ namespace DocShelf.Desktop
 
         private void OnApplyActioned(object sender, RoutedEventArgs eventArgs)
         {
-            string[] names = _excludedFoldersInput.Text
+            string[] names = (_excludedFoldersInput.Text ?? string.Empty)
                 .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             string? invalidName = names.FirstOrDefault(name => !WorkspaceStore.IsValidExcludedDirectoryName(name));
@@ -33,7 +45,7 @@ namespace DocShelf.Desktop
             }
 
             ExcludedDirectories = names;
-            DialogResult = true;
+            Close(true);
         }
     }
 }

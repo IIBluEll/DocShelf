@@ -1,10 +1,18 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
 
 namespace DocShelf.Desktop
 {
@@ -34,11 +42,8 @@ namespace DocShelf.Desktop
             try
             {
                 var dialog = new DocumentExportWindow(
-                    page.DocumentPath, _appearanceSettings.Style, PREVIEW.SupportsPdfPageNumbers(), _readerSettings.KeepExportCodeHighlight)
-                {
-                    Owner = this
-                };
-                if (dialog.ShowDialog() != true || dialog.Request is not { } request || _isClosed)
+                    page.DocumentPath, _appearanceSettings.Style, PREVIEW.SupportsPdfPageNumbers(), _readerSettings.KeepExportCodeHighlight);
+                if (!await dialog.ShowDialog<bool>(this) || dialog.Request is not { } request || _isClosed)
                 {
                     return;
                 }

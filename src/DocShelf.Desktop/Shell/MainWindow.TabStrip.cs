@@ -1,111 +1,99 @@
 using System;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 
 namespace DocShelf.Desktop
 {
     public partial class MainWindow
     {
         private Point? _tabPressPosition;
-        private double _tabPressScrollOffset;
-        private ListBoxItem? _pressedTabItem;
+        private Vector _tabPressScrollOffset;
+        private DocumentTab? _pressedTab;
         private bool _isTabStripDragging;
 
-        private ScrollViewer? FindTabStripScrollViewer()
+        private ScrollViewer? FindTabStripScrollViewer() => _documentTabList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+
+        private void RegisterTabStripHandlers()
         {
-            return _documentTabList.Template?.FindName("PART_ScrollViewer", _documentTabList) as ScrollViewer;
+            _documentTabList.AddHandler(PointerPressedEvent, OnTabStripPointerPressedActioned, RoutingStrategies.Tunnel);
+            _documentTabList.AddHandler(PointerMovedEvent, OnTabStripPointerMovedActioned, RoutingStrategies.Tunnel);
+            _documentTabList.AddHandler(PointerReleasedEvent, OnTabStripPointerReleasedActioned, RoutingStrategies.Tunnel);
+            _documentTabList.PointerCaptureLost += (_, _) => ResetTabStripDrag();
         }
 
-        private void OnTabStripMouseDownActioned(object sender, MouseButtonEventArgs eventArgs)
+        private void OnTabStripPointerPressedActioned(object? sender, PointerPressedEventArgs eventArgs)
         {
-            if (FindTabStripScrollViewer() is not { ScrollableWidth: > 0 } scrollViewer)
+            if (!eventArgs.GetCurrentPoint(_documentTabList).Properties.IsLeftButtonPressed
+                || FindTabStripScrollViewer() is not { } scrollViewer || scrollViewer.Extent.Width <= scrollViewer.Viewport.Width)
             {
                 return;
             }
 
-            ListBoxItem? pressedItem = null;
-            for (var element = eventArgs.OriginalSource as DependencyObject; element is not null; element = GetHitParent(element))
+            DocumentTab? pressed = null;
+            for (var element = eventArgs.Source as Visual; element is not null && element != _documentTabList; element = element.GetVisualParent())
             {
-                if (element is ButtonBase)
+                if (element is Button)
                 {
                     return;
                 }
-                if (element is ListBoxItem tabItem)
+                if (element is ListBoxItem { DataContext: DocumentTab tab })
                 {
-                    pressedItem = tabItem;
-                    break;
-                }
-                if (ReferenceEquals(element, _documentTabList))
-                {
+                    pressed = tab;
                     break;
                 }
             }
 
-            if (_documentTabList.CaptureMouse())
+            _tabPressPosition = eventArgs.GetPosition(_documentTabList);
+            _tabPressScrollOffset = scrollViewer.Offset;
+            _pressedTab = pressed;
+            eventArgs.Pointer.Capture(_documentTabList);
+            eventArgs.Handled = true;
+        }
+
+        private void OnTabStripPointerMovedActioned(object? sender, PointerEventArgs eventArgs)
+        {
+            if (_tabPressPosition is not { } start || FindTabStripScrollViewer() is not { } scrollViewer)
             {
-                _tabPressPosition = eventArgs.GetPosition(_documentTabList);
-                _tabPressScrollOffset = scrollViewer.HorizontalOffset;
-                _pressedTabItem = pressedItem;
+                return;
+            }
+
+            double delta = eventArgs.GetPosition(_documentTabList).X - start.X;
+            if (_isTabStripDragging || Math.Abs(delta) >= 4)
+            {
+                _isTabStripDragging = true;
+                double maximum = Math.Max(0, scrollViewer.Extent.Width - scrollViewer.Viewport.Width);
+                scrollViewer.Offset = new Vector(Math.Clamp(_tabPressScrollOffset.X - delta, 0, maximum), _tabPressScrollOffset.Y);
                 eventArgs.Handled = true;
             }
         }
 
-        private void OnTabStripMouseMoveActioned(object sender, MouseEventArgs eventArgs)
-        {
-            if (_tabPressPosition is not Point start || eventArgs.LeftButton != MouseButtonState.Pressed)
-            {
-                return;
-            }
-
-            double deltaX = eventArgs.GetPosition(_documentTabList).X - start.X;
-            if (!_isTabStripDragging)
-            {
-                if (Math.Abs(deltaX) < SystemParameters.MinimumHorizontalDragDistance)
-                {
-                    return;
-                }
-                _isTabStripDragging = true;
-                _documentTabList.Cursor = Cursors.ScrollWE;
-            }
-
-            if (FindTabStripScrollViewer() is { } scrollViewer)
-            {
-                scrollViewer.ScrollToHorizontalOffset(Math.Clamp(_tabPressScrollOffset - deltaX, 0, scrollViewer.ScrollableWidth));
-            }
-            eventArgs.Handled = true;
-        }
-
-        private void OnTabStripMouseUpActioned(object sender, MouseButtonEventArgs eventArgs)
+        private void OnTabStripPointerReleasedActioned(object? sender, PointerReleasedEventArgs eventArgs)
         {
             if (_tabPressPosition is null)
             {
                 return;
             }
 
-            ListBoxItem? clickedItem = _isTabStripDragging ? null : _pressedTabItem;
-            _documentTabList.ReleaseMouseCapture();
+            DocumentTab? clicked = _isTabStripDragging ? null : _pressedTab;
+            ResetTabStripDrag();
+            eventArgs.Pointer.Capture(null);
             eventArgs.Handled = true;
-
-            if (clickedItem is { IsVisible: true, DataContext: DocumentTab tab } && DOCUMENT_TABS.Contains(tab)
-                && new Rect(_documentTabList.RenderSize).Contains(eventArgs.GetPosition(_documentTabList))
-                && new Rect(clickedItem.RenderSize).Contains(eventArgs.GetPosition(clickedItem)))
+            if (clicked is not null && DOCUMENT_TABS.Contains(clicked)
+                && new Rect(_documentTabList.Bounds.Size).Contains(eventArgs.GetPosition(_documentTabList)))
             {
-                _documentTabList.SelectedItem = tab;
-                clickedItem.Focus();
+                _documentTabList.SelectedItem = clicked;
             }
         }
 
-        private void OnTabStripLostMouseCaptureActioned(object sender, MouseEventArgs eventArgs)
+        private void ResetTabStripDrag()
         {
-            if (ReferenceEquals(eventArgs.OriginalSource, _documentTabList))
-            {
-                _tabPressPosition = null;
-                _pressedTabItem = null;
-                _isTabStripDragging = false;
-                _documentTabList.ClearValue(CursorProperty);
-            }
+            _tabPressPosition = null;
+            _pressedTab = null;
+            _isTabStripDragging = false;
         }
     }
 }

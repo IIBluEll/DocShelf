@@ -1,0 +1,14 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="DocShelf.Desktop.WorkspaceExclusionsWindow" Title="{DynamicResource UiExcludedFoldersTitle}" Width="420" Height="360" MinWidth="360" MinHeight="310" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{DynamicResource ReaderSurface}" Foreground="{DynamicResource ReaderText}">
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="{DynamicResource UiExcludedFoldersDescription}" />
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="{DynamicResource UiCancel}" IsCancel="True" MinWidth="64" Margin="0,0,8,0" />
+                <Button Content="{DynamicResource UiApply}" IsDefault="True" MinWidth="64" Click="OnApplyActioned" />
+            </StackPanel>
+            <Button Content="{DynamicResource UiRestoreDefaults}" HorizontalAlignment="Left" Padding="8,4" Click="OnRestoreDefaultsActioned" />
+        </DockPanel>
+        <TextBlock x:Name="_exclusionErrorTxt" DockPanel.Dock="Bottom" Margin="0,6,0,0" Foreground="{DynamicResource ReaderError}" TextWrapping="Wrap" />
+        <TextBox x:Name="_excludedFoldersInput" AcceptsReturn="True" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource UiExcludedFoldersList}" />
+    </DockPanel>
+</Window>

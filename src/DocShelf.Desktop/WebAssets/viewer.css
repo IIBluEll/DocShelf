@@ -207,3 +207,22 @@ th { background: var(--header); color: var(--title); }
     }
     .pdf-print-root .code-frame { box-decoration-break: clone; }
 }
+#docshelf-find {
+    position: fixed;
+    z-index: 2;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    background: Canvas;
+    color: CanvasText;
+    color-scheme: light dark;
+}
+
+@media print {
+    #docshelf-find { display: none; }
+}

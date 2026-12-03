@@ -1,9 +1,15 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.IO;
 using System.Security;
-using System.Windows;
-using System.Windows.Media;
-using Microsoft.Win32;
 
 namespace DocShelf.Desktop
 {
@@ -16,15 +22,8 @@ namespace DocShelf.Desktop
                 return theme == APP_THEME.DARK;
             }
 
-            try
-            {
-                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-                return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException)
-            {
-                return false;
-            }
+            return Application.Current?.PlatformSettings?.GetColorValues().ThemeVariant
+                == Avalonia.Platform.PlatformThemeVariant.Dark;
         }
 
         internal static (int Light, int Dark) GetAccentColors(APP_ACCENT accent) => accent switch
@@ -64,16 +63,6 @@ namespace DocShelf.Desktop
             Set("ReaderPrimaryHover", Blend(colors.Light, 0x000000, 13));
             Set("ReaderError", dark ? 0xFFB7AD : 0x9B3328);
             Set("ReaderSuccess", dark ? 0x56C985 : 0x11824A);
-            Set(SystemColors.MenuBrushKey, sidebar);
-            Set(SystemColors.MenuTextBrushKey, text);
-            Set(SystemColors.WindowBrushKey, surface);
-            Set(SystemColors.WindowTextBrushKey, text);
-            Set(SystemColors.ControlBrushKey, chrome);
-            Set(SystemColors.ControlTextBrushKey, text);
-            Set(SystemColors.HighlightBrushKey, selection);
-            Set(SystemColors.HighlightTextBrushKey, accentText);
-            Set(SystemColors.InactiveSelectionHighlightBrushKey, hover);
-            Set(SystemColors.InactiveSelectionHighlightTextBrushKey, text);
         }
 
         private static int Blend(int background, int foreground, int percentage)
@@ -86,8 +75,7 @@ namespace DocShelf.Desktop
         private static void Set(object key, int rgb)
         {
             var brush = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
-            brush.Freeze();
-            Application.Current.Resources[key] = brush;
+            Application.Current!.Resources[key] = brush;
         }
     }
 }

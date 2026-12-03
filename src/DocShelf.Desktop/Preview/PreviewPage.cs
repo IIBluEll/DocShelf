@@ -10,14 +10,12 @@ namespace DocShelf.Desktop
 {
     internal sealed class PreviewPage
     {
-        public const string ORIGIN = "https://docshelf.invalid";
 
         private readonly List<PreviewImage> IMAGES = new();
         private readonly List<PreviewLink> LINKS = new();
 
         public string Id { get; } = Guid.NewGuid().ToString("N");
         public string Prefix => $"/preview/{Id}/";
-        public string Address => ORIGIN + Prefix;
         public string DocumentPath { get; }
         public string AllowedRoot { get; }
         public READING_MODE Mode { get; }
@@ -28,7 +26,7 @@ namespace DocShelf.Desktop
         public IReadOnlyList<PreviewImage> Images => IMAGES;
         public IReadOnlyList<PreviewLink> Links => LINKS;
         public string RenderedBody { get; }
-        public byte[] Html { get; }
+        public string Html { get; }
 
         public PreviewPage(string text, string documentPath, string allowedRoot, ReadingPosition position, READING_MODE mode,
             DocumentAppearance appearance, string encodingName)
@@ -69,24 +67,20 @@ namespace DocShelf.Desktop
                 ImageUnavailable = AppText.Get("UiWebImageUnavailable"),
                 ExportPreparationError = AppText.Get("UiWebExportPreparationError")
             }));
-            Html = Encoding.UTF8.GetBytes($@"<!doctype html>
+            Html = $@"<!doctype html>
 <html lang=""{AppText.LanguageCode}"">
 <head>
   <meta charset=""utf-8"">
   <meta name=""viewport"" content=""width=device-width, initial-scale=1"">
   <title>DocShelf</title>
-  <link rel=""stylesheet"" href=""/app/viewer.css"">
-  <script defer src=""/app/mermaid.min.js""></script>
-  <script defer src=""/app/highlight.min.js""></script>
-  <script defer src=""/app/viewer.js""></script>
 </head>
-<body data-position=""{serializedPosition}"" data-mode=""{modeName}"" data-appearance=""{serializedAppearance}"" data-ui-text=""{serializedUiText}"">
+<body data-page=""{Id}"" data-prefix=""{Prefix}"" data-position=""{serializedPosition}"" data-mode=""{modeName}"" data-appearance=""{serializedAppearance}"" data-ui-text=""{serializedUiText}"">
   <div class=""document-layout"">
     <pre id=""source-pane"" tabindex=""0"" aria-label=""{sourceLabel}""><code>{sourceHtml}</code></pre>
     <main>{bodyHtml}</main>
   </div>
 </body>
-</html>");
+</html>";
         }
 
         private static string RenderSource(string text, IReadOnlyList<TocItem> headings)

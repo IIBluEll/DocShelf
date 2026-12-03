@@ -1,10 +1,14 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.Collections.Generic;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
-using System.Windows.Media;
 using DocShelf.Core;
 
 namespace DocShelf.Desktop
@@ -33,7 +37,7 @@ namespace DocShelf.Desktop
             _outlineDocumentPath = page?.DocumentPath;
             _tocTree.Items.Clear();
             OUTLINE_NODES.Clear();
-            _tocEmptyTxt.Visibility = page?.Headings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _tocEmptyTxt.IsVisible = page?.Headings.Count == 0;
             if (page is null)
             {
                 return;
@@ -51,10 +55,10 @@ namespace DocShelf.Desktop
                 var item = new TreeViewItem
                 {
                     Header = heading.Title,
-                    ToolTip = heading.Title,
                     Tag = heading,
                     IsExpanded = !collapsed.Contains(heading.Anchor)
                 };
+                ToolTip.SetTip(item, heading.Title);
                 var node = new OutlineNode(heading, item, parent);
                 (parent?.Item.Items ?? _tocTree.Items).Add(item);
                 OUTLINE_NODES.Add(heading.Anchor, node);
@@ -98,17 +102,17 @@ namespace DocShelf.Desktop
             }
         }
 
-        private void OnOutlineBranchChangedActioned(object sender, RoutedEventArgs eventArgs)
+        private void OnOutlineBranchChangedActioned(object? sender, RoutedEventArgs eventArgs)
         {
-            if (ReferenceEquals(sender, eventArgs.OriginalSource) && _readyPage is not null && _activeDocumentTab is { } tab)
+            if (ReferenceEquals(sender, eventArgs.Source) && _readyPage is not null && _activeDocumentTab is { } tab)
             {
                 UpdateOutlineSelection(tab.Position);
             }
         }
 
-        private async void OnTocMouseUpActioned(object sender, MouseButtonEventArgs eventArgs)
+        private async void OnTocMouseUpActioned(object? sender, PointerReleasedEventArgs eventArgs)
         {
-            for (var element = eventArgs.OriginalSource as DependencyObject; element is not null; element = GetHitParent(element))
+            for (var element = eventArgs.Source as Visual; element is not null; element = GetHitParent(element))
             {
                 if (element is ToggleButton || ReferenceEquals(element, _tocTree))
                 {
@@ -122,17 +126,12 @@ namespace DocShelf.Desktop
             }
         }
 
-        private static DependencyObject? GetHitParent(DependencyObject element)
+        private static Visual? GetHitParent(Visual element)
         {
-            return element switch
-            {
-                Visual => VisualTreeHelper.GetParent(element),
-                FrameworkContentElement content => content.Parent,
-                _ => null
-            };
+            return element.GetVisualParent();
         }
 
-        private async void OnTocKeyDownActioned(object sender, KeyEventArgs eventArgs)
+        private async void OnTocKeyDownActioned(object? sender, KeyEventArgs eventArgs)
         {
             if (eventArgs.Key == Key.Enter && _tocTree.SelectedItem is TreeViewItem { Tag: TocItem heading })
             {

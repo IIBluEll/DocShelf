@@ -1,10 +1,17 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
 
 namespace DocShelf.Desktop
 {
@@ -81,11 +88,11 @@ namespace DocShelf.Desktop
                         {
                             var warning = new TextBlock();
                             warning.SetResourceReference(TextBlock.TextProperty, "UiWorkspaceFoldersSkipped");
-                            root.ToolTip = new StackPanel { Children = { new TextBlock { Text = path }, warning } };
+                            ToolTip.SetTip(root, new StackPanel { Children = { new TextBlock { Text = path }, warning } });
                         }
                         else
                         {
-                            root.ToolTip = path;
+                            ToolTip.SetTip(root, path);
                         }
                         ApplyWorkspaceFolderSnapshot(root, path, snapshot);
                     }
@@ -180,7 +187,22 @@ namespace DocShelf.Desktop
 
         private TreeViewItem CreateWorkspaceItem(WorkspaceEntry entry, string root)
         {
-            var item = new TreeViewItem { Header = entry.Name, Tag = entry, ToolTip = entry.Path, DataContext = root };
+            var item = new TreeViewItem { Header = entry.Name, Tag = entry, DataContext = root };
+            ToolTip.SetTip(item, entry.Path);
+            if (entry.IsRoot)
+            {
+                var rename = new MenuItem { CommandParameter = entry.Path };
+                rename.SetResourceReference(MenuItem.HeaderProperty, "UiRenameWorkspace");
+                rename.Click += OnRenameWorkspaceActioned;
+                var exclusions = new MenuItem();
+                exclusions.SetResourceReference(MenuItem.HeaderProperty, "UiExcludedFoldersMenu");
+                exclusions.Click += OnEditWorkspaceExclusionsActioned;
+                var remove = new MenuItem { CommandParameter = entry.Path };
+                remove.SetResourceReference(MenuItem.HeaderProperty, "UiRemoveWorkspace");
+                remove.Click += OnRemoveWorkspaceActioned;
+                item.ContextMenu = new ContextMenu { ItemsSource = new Control[] { rename, exclusions, new Separator(), remove } };
+            }
+
             if (entry.IsDirectory)
             {
                 item.Items.Add(CreateWorkspaceMessage(entry.IsRoot ? "UiScanningDocuments" : "UiExpandToSeeDocuments"));
@@ -190,9 +212,9 @@ namespace DocShelf.Desktop
             return item;
         }
 
-        private void OnWorkspaceExpandedActioned(object sender, RoutedEventArgs eventArgs)
+        private void OnWorkspaceExpandedActioned(object? sender, RoutedEventArgs eventArgs)
         {
-            if (!_syncingWorkspaceTree && sender is TreeViewItem { DataContext: string root } item && eventArgs.OriginalSource == item
+            if (!_syncingWorkspaceTree && sender is TreeViewItem { DataContext: string root } item && eventArgs.Source == item
                 && WORKSPACE_SNAPSHOTS.TryGetValue(root, out WorkspaceSnapshot? snapshot))
             {
                 ApplyWorkspaceFolderSnapshot(item, root, snapshot);
@@ -223,7 +245,7 @@ namespace DocShelf.Desktop
         private static TreeViewItem CreateWorkspaceMessage(string resourceKey)
         {
             var item = new TreeViewItem { Focusable = false, IsHitTestVisible = false };
-            item.SetResourceReference(HeaderedItemsControl.HeaderProperty, resourceKey);
+            item.SetResourceReference(HeaderedSelectingItemsControl.HeaderProperty, resourceKey);
             return item;
         }
 

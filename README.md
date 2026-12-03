@@ -1,13 +1,13 @@
 # DocShelf 프로젝트 기획서
 
-DocShelf는 Windows에서 프로젝트의 Markdown 문서를 읽는 로컬 앱입니다. 기존 파일을 그대로 열고, Codex나 다른 프로그램이 문서를 수정하면 읽던 위치에서 최신 내용을 확인할 수 있도록 합니다.
+DocShelf는 Windows와 macOS를 대상으로 프로젝트의 Markdown 문서를 읽는 로컬 앱입니다. 기존 파일을 그대로 열고, Codex나 다른 프로그램이 문서를 수정하면 읽던 위치에서 최신 내용을 확인할 수 있도록 합니다.
 
 | 항목 | 내용 |
 | --- | --- |
 | 주요 사용자 | 개발자와 AI 코딩 도구 사용자 |
-| 지원 환경 | Windows 데스크톱 |
+| 대상 환경 | Windows, macOS (Apple Silicon 및 Intel) |
 | 이용 방식 | 로컬 파일 열기, 프로젝트 폴더 탐색, 오프라인 열람 |
-| 배포 방식 | GitHub Releases 설치 프로그램, Microsoft Store MSIX |
+| 패키지 | Windows 설치 프로그램·MSIX, macOS 앱 번들 |
 | 개발 목표 | 개인 개발 생산성 향상 및 오픈소스 배포 |
 
 ## 다른 PC에서 이어서 개발하기
@@ -19,22 +19,34 @@ git clone https://github.com/IIBluEll/DocShelf.git
 cd DocShelf
 ```
 
-Windows에서 Visual Studio 2022 17.14와 .NET 9 SDK(9.0.3xx)를 사용합니다. `DocShelf.sln`을 열어 실행하거나 `dotnet build DocShelf.sln`로 빌드한 뒤 `dotnet run --project src/DocShelf.Desktop`으로 실행합니다. 프로젝트는 C# 9 문법을 사용합니다.
+Windows와 macOS에서 .NET 9 SDK 9.0.3xx를 사용합니다. Windows에서는 Visual Studio 2022 17.14에서 솔루션을 열 수 있습니다.
 
-### 다음 작업 — Windows에서 Markdown 한 파일 열기
+```sh
+dotnet build DocShelf.sln
+dotnet run --project src/DocShelf.Desktop
+dotnet run --project src/DocShelf.Desktop -- "/path/to/document.md"
+```
 
-- [x] .NET 9와 C# 9로 기본 WPF 창을 구성합니다.
-- [x] `DocShelf.Core`를 구성하고, WPF에서 Markdown 파일 한 개를 열어 Markdig로 변환한 본문을 WebView2에 표시합니다.
-- [x] 본문 상단에 제목 수준별로 들여쓴 클릭 가능한 목차를 표시합니다.
-- [ ] 한글 제목, 표, 코드 블록, 상대 경로 이미지, Mermaid가 포함된 샘플을 검증합니다.
+## macOS 앱 번들 빌드
+
+저장소 루트에서 실행합니다. 인자를 생략하면 현재 Mac의 CPU에 맞춰 빌드합니다.
+
+```sh
+bash installer/Build-MacApp.sh
+# 또는 대상 지정
+bash installer/Build-MacApp.sh osx-arm64
+bash installer/Build-MacApp.sh osx-x64
+```
+
+결과는 `artifacts/macos/<대상>/DocShelf.app`에 생성됩니다. 번들에는 .NET 9 런타임이 포함됩니다. Mac에서 스크립트를 실행하면 로컬 테스트용으로 임시 서명합니다. 일반 사용자에게 배포하려면 Developer ID 서명과 Apple 공증 절차가 필요합니다.
 
 ## 1. 핵심 사용 흐름
 
-1. 파일 선택, 드래그 앤 드롭 또는 Windows의 `.md` 파일 연결로 문서를 엽니다. 프로젝트 폴더는 Workspace로 등록해 탐색합니다.
+1. 파일 선택, 드래그 앤 드롭 또는 운영체제의 `.md` 파일 연결로 문서를 엽니다. 프로젝트 폴더는 Workspace로 등록해 탐색합니다.
 2. 좌측에서 폴더와 문서를 선택하고, 중앙에서 본문을 읽고, 우측 목차로 제목 사이를 이동합니다. 좌우 패널은 접을 수 있습니다.
 3. 외부 프로그램이 열린 문서를 저장하면 본문과 목차가 갱신됩니다. 같은 제목이 남아 있으면 읽던 섹션을 복원합니다.
 
-Markdown 원본과 이미지는 기존 경로에서 읽습니다. 설정과 Workspace 목록은 `%LocalAppData%/DocShelf/` 아래 JSON으로 관리합니다.
+Markdown 원본과 이미지는 기존 경로에서 읽습니다. 설정과 Workspace 목록은 운영체제의 로컬 앱 데이터 디렉터리 아래 `DocShelf` 폴더에 JSON으로 저장합니다.
 
 ## 2. 기능 범위
 
@@ -50,22 +62,22 @@ Markdown 원본과 이미지는 기존 경로에서 읽습니다. 설정과 Work
 - Workspace 내 Markdown 파일을 탐색합니다. `.git`, `Library`, `Temp`, `node_modules` 등을 기본 탐색에서 제외하고 목록을 조정할 수 있게 합니다.
 - `FileSystemWatcher`로 열린 파일의 변경을 감지합니다. 연속 이벤트를 모아서 처리하고, 임시 파일 교체와 이름 변경을 이용하는 저장 방식도 검증합니다.
 - 멀티탭, 세션 복원, 최근 열람, 즐겨찾기, 본문 검색·Workspace 검색, 원본 보기와 분할 보기, 단축키를 추가합니다.
-- 문서 비교, HTML·PDF 내보내기, KaTeX 수식과 Callout은 기본 열람 기능이 안정화된 뒤 추가합니다.
+- HTML·PDF 내보내기를 지원합니다. PDF 페이지 번호는 Windows에서 지원합니다.
 
 ## 3. 기술 구성 계획
 
 | 프로젝트 | 역할 |
 | --- | --- |
 | `DocShelf.Core` | .NET 9 클래스 라이브러리. Markdig 파싱, 문서 모델, 목차 생성 |
-| `DocShelf.Desktop` | WPF와 WebView2. Windows 창, 로컬 파일 접근, 문서 본문 표시, Workspace와 파일 변경 감지 |
+| `DocShelf.Desktop` | Avalonia와 NativeWebView. 창, 로컬 파일 접근, 문서 본문 표시, Workspace와 파일 변경 감지 |
 
-`Desktop`이 `Core`를 참조합니다. WPF가 파일 선택과 탐색을 담당하고, WebView2는 Markdig가 변환한 본문 HTML을 앱 창 내부에서 표시합니다. 설정 저장은 JSON으로 시작하고 검색 색인이 필요해질 때 SQLite를 검토합니다.
+`Desktop`이 `Core`를 참조합니다. Avalonia가 파일 선택과 탐색을 담당하고, NativeWebView의 WebView2(Windows)와 WKWebView(macOS)가 동일한 문서 HTML과 오프라인 자산을 사용합니다.
 
 ## 4. 개발 순서와 완료 기준
 
 | 단계 | 구현 범위 | 완료 기준 |
 | --- | --- | --- |
-| 1. 문서 한 파일 열기 | WPF·WebView2 연결, Markdown 파싱, 본문·목차·표·코드·이미지·Mermaid | Windows 앱에서 샘플 파일을 직접 열고, 목차로 이동하며 각 요소의 렌더링을 확인합니다. |
+| 1. 문서 한 파일 열기 | Avalonia·NativeWebView 연결, Markdown 파싱, 본문·목차·표·코드·이미지·Mermaid | Windows와 macOS에서 샘플 파일을 직접 열고, 목차로 이동하며 각 요소의 렌더링을 확인합니다. |
 | 2. Desktop 첫 배포 | 파일 열기와 드래그 앤 드롭, Workspace, 자동 갱신, 읽던 위치 복원, `.md` 연결 | Unity 프로젝트의 `Docs`를 열어 며칠간 사용합니다. 인터넷을 끈 상태에서 로컬 문서를 읽고, 연속 저장과 파일 교체 후에도 최신 내용이 표시되는지 확인합니다. |
 | 3. 문서 관리와 배포 개선 | 멀티탭, 세션 복원, 최근 열람, 검색, 즐겨찾기, Windows 설치형·Portable ZIP, GitHub Actions 릴리스 자동화 | 설치한 PC에서 `.md`를 바로 열 수 있고, 배포 과정을 재현할 수 있습니다. |
 | 4. 고급 열람 기능 | 원본·분할 보기, 문서 비교, HTML·PDF 내보내기, 테마 확장, KaTeX·Callout | 실제 문서의 열람과 공유 흐름에 맞춰 기능별로 검증합니다. |
@@ -73,7 +85,7 @@ Markdown 원본과 이미지는 기존 경로에서 읽습니다. 설정과 Work
 ## 5. 초기 범위 제외
 
 - WYSIWYG 편집과 AI 기반 요약·재작성
-- macOS·Linux 및 Android·iOS 앱
+- Linux 및 Android·iOS 앱
 - 플러그인 시스템
 
 소스는 공개 GitHub 저장소에서 관리합니다. Windows 앱은 GitHub Releases용 설치 프로그램과 Microsoft Store용 MSIX로 빌드할 수 있습니다. DocShelf는 [MIT 라이선스](LICENSE)로 배포합니다.

@@ -1,3 +1,12 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -6,19 +15,12 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
 
 namespace DocShelf.Desktop
 {
     public partial class MainWindow
     {
         private const int CLOSED_TAB_LIMIT = 20;
-        public static RoutedCommand CloseDocumentTabCommand { get; } = new(nameof(CloseDocumentTabCommand), typeof(MainWindow));
-        public static RoutedCommand CloseOtherDocumentTabsCommand { get; } = new(nameof(CloseOtherDocumentTabsCommand), typeof(MainWindow));
-        public static RoutedCommand MoveDocumentTabLeftCommand { get; } = new(nameof(MoveDocumentTabLeftCommand), typeof(MainWindow));
-        public static RoutedCommand MoveDocumentTabRightCommand { get; } = new(nameof(MoveDocumentTabRightCommand), typeof(MainWindow));
 
         private readonly ObservableCollection<DocumentTab> DOCUMENT_TABS = new();
         private readonly List<(DocumentTab Tab, int Index)> CLOSED_DOCUMENT_TABS = new();
@@ -111,15 +113,15 @@ namespace DocShelf.Desktop
             _reloadMenuItem.IsEnabled = showReader;
             _revealDocumentMenuItem.IsEnabled = showReader;
             _findDocumentBtn.IsEnabled = showReader && _readyPage is not null;
-            _documentBar.Visibility = DOCUMENT_TABS.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            _readerToolbar.Visibility = showReader ? Visibility.Visible : Visibility.Collapsed;
-            _documentWebView.Visibility = showReader ? Visibility.Visible : Visibility.Collapsed;
-            _settingsHost.Visibility = settingsOpen ? Visibility.Visible : Visibility.Collapsed;
+            _documentBar.IsVisible = DOCUMENT_TABS.Count > 0;
+            _readerToolbar.IsVisible = showReader;
+            _documentWebView.IsVisible = showReader;
+            _settingsHost.IsVisible = settingsOpen;
             _settingsNavBtn.Tag = settingsOpen ? "Active" : null;
-            _supportPage.Visibility = _showSupportPage ? Visibility.Visible : Visibility.Collapsed;
+            _supportPage.IsVisible = _showSupportPage;
             _supportNavBtn.Tag = _showSupportPage ? "Active" : null;
             bool showHome = !showReader && !IsSettingsOrSupportOpen;
-            _welcomePanel.Visibility = showHome ? Visibility.Visible : Visibility.Collapsed;
+            _welcomePanel.IsVisible = showHome;
             _homeBtn.Tag = showHome ? "Active" : null;
             SyncWorkspaceDocumentSelection();
             UpdateTocVisibility();
@@ -137,14 +139,14 @@ namespace DocShelf.Desktop
             if (CurrentDocumentPath is not { } path)
             {
                 _breadcrumbTxt.Text = string.Empty;
-                _breadcrumbTxt.ToolTip = null;
+                ToolTip.SetTip(_breadcrumbTxt, null);
                 return;
             }
 
             string basePath = GetWorkspaceFor(path) ?? Path.GetPathRoot(path)!;
             string rootLabel = GetWorkspaceName(basePath);
             _breadcrumbTxt.Text = rootLabel + "  ›  " + Path.GetRelativePath(basePath, path).Replace("\\", "  ›  ", StringComparison.Ordinal);
-            _breadcrumbTxt.ToolTip = path;
+            ToolTip.SetTip(_breadcrumbTxt, path);
         }
 
         private async void OnDocumentTabSelectionChangedActioned(object sender, SelectionChangedEventArgs eventArgs)
@@ -185,9 +187,9 @@ namespace DocShelf.Desktop
             return RefreshDocument_async();
         }
 
-        private async void OnCloseDocumentTabActioned(object sender, ExecutedRoutedEventArgs eventArgs)
+        private async void OnCloseDocumentTabActioned(object sender, RoutedEventArgs eventArgs)
         {
-            if (eventArgs.Parameter is DocumentTab tab)
+            if (((sender as Button)?.CommandParameter ?? (sender as MenuItem)?.CommandParameter) is DocumentTab tab)
             {
                 await CloseDocumentTab_async(tab);
             }
@@ -226,9 +228,9 @@ namespace DocShelf.Desktop
             }
         }
 
-        private async void OnCloseOtherDocumentTabsActioned(object sender, ExecutedRoutedEventArgs eventArgs)
+        private async void OnCloseOtherDocumentTabsActioned(object sender, RoutedEventArgs eventArgs)
         {
-            if (eventArgs.Parameter is not DocumentTab tab || !DOCUMENT_TABS.Contains(tab))
+            if (((sender as Button)?.CommandParameter ?? (sender as MenuItem)?.CommandParameter) is not DocumentTab tab || !DOCUMENT_TABS.Contains(tab))
             {
                 return;
             }
@@ -254,14 +256,14 @@ namespace DocShelf.Desktop
             }
         }
 
-        private void OnMoveDocumentTabLeftActioned(object sender, ExecutedRoutedEventArgs eventArgs)
+        private void OnMoveDocumentTabLeftActioned(object sender, RoutedEventArgs eventArgs)
         {
-            MoveDocumentTab(eventArgs.Parameter, -1);
+            MoveDocumentTab((sender as Button)?.CommandParameter ?? (sender as MenuItem)?.CommandParameter, -1);
         }
 
-        private void OnMoveDocumentTabRightActioned(object sender, ExecutedRoutedEventArgs eventArgs)
+        private void OnMoveDocumentTabRightActioned(object sender, RoutedEventArgs eventArgs)
         {
-            MoveDocumentTab(eventArgs.Parameter, 1);
+            MoveDocumentTab((sender as Button)?.CommandParameter ?? (sender as MenuItem)?.CommandParameter, 1);
         }
 
         private void MoveDocumentTab(object? parameter, int offset)

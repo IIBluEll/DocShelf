@@ -1,6 +1,6 @@
 # DocShelf 열람 기능 구현 설명
 
-Windows용 읽기 전용 Markdown 앱에 로컬 이미지와 문서 링크, Mermaid와 코드 하이라이팅, 변경 감지와 읽던 위치 복원, Workspace 트리와 우측 목차를 연결했습니다. 이 문서는 실행 흐름을 따라 파일별 역할과 구현 판단을 설명합니다.
+DocShelf Markdown 앱에 로컬 이미지와 문서 링크, Mermaid와 코드 하이라이팅, 변경 감지와 읽던 위치 복원, Workspace 트리와 우측 목차를 연결했습니다. 이 문서는 실행 흐름을 따라 파일별 역할과 구현 판단을 설명합니다.
 
 ## 1. 먼저 실행해 보기
 
@@ -16,17 +16,17 @@ flowchart LR
     File["파일 선택 또는 Workspace 문서 선택"] --> Window["MainWindow가 파일 읽기"]
     Window --> Core["Markdig로 본문과 제목 목록 만들기"]
     Core --> Page["PreviewPage가 이미지와 링크 연결"]
-    Page --> Host["PreviewHost가 WebView2에 전달"]
+    Page --> Host["PreviewHost가 NativeWebView에 전달"]
     Host --> Viewer["viewer.js가 다이어그램과 스크롤 처리"]
-    Core --> Toc["WPF 우측 목차"]
+    Core --> Toc["Avalonia 우측 목차"]
     Viewer --> Toc
 ```
 
 | 파일 | 읽어 볼 코드 | 역할 |
 |---|---|---|
 | `src/DocShelf.Core/MarkdownRenderer.cs` | `Render`, `GetHeadings` | Markdown을 한 번 파싱해 본문 HTML과 `TocItem` 목록을 만듭니다. |
-| `src/DocShelf.Desktop/Shell/MainWindow.xaml` | 가운데 `WebView2`, 좌·우 패널 | 왼쪽의 탐색 트리, 가운데의 문서, 오른쪽의 목차를 배치합니다. 두 경계는 드래그로 폭을 조절할 수 있습니다. |
-| `src/DocShelf.Desktop/Shell/MainWindow.xaml.cs`, `src/DocShelf.Desktop/Shell/MainWindow.Documents.cs` | `OpenDocument_async`, `LoadDocument_async` | 파일 선택과 전환, 파일 읽기, 재렌더링, 파일 감시, 창과 미리보기 간 이벤트를 연결합니다. |
+| `src/DocShelf.Desktop/Shell/MainWindow.axaml` | 가운데 `WebView2`, 좌·우 패널 | 왼쪽의 탐색 트리, 가운데의 문서, 오른쪽의 목차를 배치합니다. 두 경계는 드래그로 폭을 조절할 수 있습니다. |
+| `src/DocShelf.Desktop/Shell/MainWindow.axaml.cs`, `src/DocShelf.Desktop/Shell/MainWindow.Documents.cs` | `OpenDocument_async`, `LoadDocument_async` | 파일 선택과 전환, 파일 읽기, 재렌더링, 파일 감시, 창과 미리보기 간 이벤트를 연결합니다. |
 | `src/DocShelf.Desktop/Preview/PreviewPage.cs` | `RouteLink`, `ReadingPosition` | 이번 렌더링에 쓰일 HTML, 이미지 및 링크 목록, 시작 스크롤 위치를 묶습니다. |
 | `src/DocShelf.Desktop/Documents/LocalDocumentPaths.cs` | `ResolveRelative`, `OpenRead` | 상대 경로의 기준과 허용 범위를 적용하고, 실제 파일을 읽기 전용으로 엽니다. |
 | `src/DocShelf.Desktop/Preview/PreviewHost.cs` | `OnResourceRequestedActioned`, `OnMessageReceivedActioned` | WebView2 초기화, 내부 주소에 대한 응답, 스크롤 및 링크 클릭 메시지를 처리합니다. |
@@ -37,7 +37,7 @@ flowchart LR
 
 ## 3. 로컬 이미지와 문서 링크
 
-Markdown의 일반 링크, 참조 링크, 이미지, URL 자동 링크는 변환 과정에서 `PreviewPage.RouteLink`를 거칩니다. 본문에서 `![시안](assets/main.png)`를 발견하면 `LocalDocumentPaths.ResolveRelative`가 파일 경로를 계산하고, HTML에는 `/preview/문서ID/image/번호` 형태의 내부 주소를 넣습니다. 클릭 가능한 문서 링크도 내부 번호로 연결합니다. WebView2 요청에 운영체제 경로가 담기지 않으므로, 앱이 현재 미리보기에서 승인한 파일만 제공할 수 있습니다.
+Markdown의 일반 링크, 참조 링크, 이미지, URL 자동 링크는 변환 과정에서 `PreviewPage.RouteLink`를 거칩니다. 본문에서 `![시안](assets/main.png)`를 발견하면 `LocalDocumentPaths.ResolveRelative`가 파일 경로를 계산하고, HTML에는 `/preview/문서ID/image/번호` 형태의 내부 주소를 넣습니다. 클릭 가능한 문서 링크도 내부 번호로 연결합니다. 미리보기에는 파일의 실제 경로 대신 승인된 이미지 데이터와 링크 번호를 전달합니다.
 
 | 입력 | 동작 |
 |---|---|
@@ -47,9 +47,9 @@ Markdown의 일반 링크, 참조 링크, 이미지, URL 자동 링크는 변환
 | `#개요` | 현재 본문의 제목으로 이동합니다. |
 | `https://…` 링크 | 사용자가 클릭하면 기본 브라우저로 엽니다. 외부 이미지는 미리보기에서 로드하지 않습니다. |
 
-Windows에서 폴더 연결이나 심볼릭 링크가 있으면 문자열상 폴더 안에 보여도 실제 파일의 위치가 달라질 수 있습니다. 그래서 루트부터 경로 구성 요소를 확인하고, 연결을 만나면 접근을 중단합니다. 파일을 연 뒤에는 `GetFinalPathNameByHandle`로 같은 파일 핸들의 실제 경로를 한 번 더 확인하고 나서 읽습니다.
+폴더 연결이나 심볼릭 링크가 있으면 문자열상 열람 범위 안에 보여도 실제 파일의 위치가 달라질 수 있습니다. 루트부터 경로 구성 요소를 확인하고 연결을 만나면 접근을 중단합니다. 파일을 연 뒤에는 Windows의 `GetFinalPathNameByHandle` 또는 macOS의 `F_GETPATH`로 열린 파일의 경로를 확인합니다.
 
-기존 WebView2의 가상 주소 방식을 유지하면서 `PreviewHost`가 서버 없이 HTML, 정해진 앱 리소스, 현재 문서의 승인된 이미지를 제공합니다. Markdown의 원시 HTML은 Markdig에서 비활성화했고, 응답의 Content Security Policy에는 앱 스크립트 경로와 로컬 이미지 범위를 지정했습니다. 현재 페이지 주소가 일치하는 메시지만 받아들이므로, 이전 문서에서 지연된 메시지가 새 문서에 적용되는 것도 막습니다. [WebView2의 로컬 콘텐츠 방식](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/working-with-local-content)
+`PreviewContent`는 CSS, 스크립트, 승인된 이미지 데이터를 문서 HTML에 포함합니다. Windows의 WebView2는 이 HTML을 임시 파일로 열고, macOS의 WKWebView는 메모리에서 불러옵니다. Markdig는 원시 HTML을 비활성화하고, 문서의 Content Security Policy는 앱이 포함한 스크립트만 허용합니다. `PreviewHost`는 미리보기 ID가 일치하는 메시지를 처리합니다.
 
 ## 4. Mermaid와 Highlight.js
 
@@ -68,7 +68,7 @@ Windows에서 폴더 연결이나 심볼릭 링크가 있으면 문자열상 폴
 1. 이벤트가 오면 UI 스레드에서 `ScheduleRefresh`를 호출합니다. 250ms 타이머를 다시 시작해 연속 저장 이벤트를 묶습니다.
 2. `ReadMarkdown_async`가 파일을 읽습니다. 다른 프로그램이 파일에 쓰고 있거나 교체 중이어서 읽지 못하면 최대 5회까지 짧게 기다리며 재시도합니다. 파일이 사라지면 마지막 본문을 표시한 상태로 상태 표시줄에 알립니다.
 3. 읽기 또는 파싱 도중 더 새로운 저장·열기 요청이 들어오면 이전 요청을 취소합니다. 파싱 결과를 화면에 넘기기 직전에도 취소 여부를 검사해 늦게 끝난 결과가 최신 문서를 덮어쓰지 않게 합니다.
-4. 갱신 전의 WebView2에서 **현재 제목 앵커, 제목과 화면 상단 사이의 거리, 전체 스크롤 위치**를 읽습니다. 새 HTML에서는 같은 제목의 새 위치에 거리를 더합니다. 제목이 없어졌으면 이전 전체 스크롤 위치를 사용합니다.
+4. 갱신 전의 미리보기에서 **현재 제목 앵커, 제목과 화면 상단 사이의 거리, 전체 스크롤 위치**를 읽습니다. 새 HTML에서는 같은 제목의 새 위치에 거리를 더합니다. 제목이 없어졌으면 이전 전체 스크롤 위치를 사용합니다.
 
 위치 복원에 스크롤 픽셀만 저장하면 문서 앞부분에 문단이 추가될 때 다른 문단을 보게 됩니다. 제목과의 거리를 같이 저장하면 앞부분의 높이가 바뀌어도 같은 섹션을 계속 볼 수 있습니다. 다만 동일한 제목의 순서가 바뀌면 Markdig가 만든 번호가 다른 섹션을 가리킬 수 있고, 갱신된 섹션 내부가 크게 바뀌었을 때는 문장 단위의 복원까지 보장하지 않습니다. [FileSystemWatcher 동작과 이벤트 중복](https://learn.microsoft.com/en-us/dotnet/api/system.io.filesystemwatcher?view=net-9.0)
 
@@ -78,9 +78,11 @@ Workspace 목록은 `%LocalAppData%/DocShelf/workspaces.json`에 폴더 경로�
 
 트리는 폴더가 펼쳐질 때 바로 아래 항목만 백그라운드에서 읽습니다. `Library`, `node_modules`, `.git` 같은 기본 제외 폴더와 Markdown 외 파일은 목록에서 제외합니다. 프로젝트가 커져도 앱을 시작할 때 전체 디렉터리를 순회하지 않아도 됩니다. 새 문서가 트리에 추가됐거나 이름이 바뀌면 왼쪽의 **새로고침**을 누릅니다. 이미지 파일만 바뀐 경우에는 위쪽의 **문서 새로고침**으로 현재 본문을 다시 읽습니다.
 
-우측 목차의 들여쓰기는 제목 수준으로 결정합니다. 항목을 누르면 WPF가 앵커를 `viewer.js`에 전달하고, 본문을 스크롤하면 스크립트가 현재 제목을 WPF에 알립니다. `_syncingToc`는 스크롤로 인해 목차 선택이 바뀌었을 때 다시 본문을 이동시키는 이벤트가 실행되지 않도록 합니다.
+우측 목차의 들여쓰기는 제목 수준으로 결정합니다. 항목을 누르면 Avalonia가 앵커를 `viewer.js`에 전달하고, 본문을 스크롤하면 스크립트가 현재 제목을 Avalonia에 알립니다. `_syncingToc`는 스크롤로 인해 목차 선택이 바뀌었을 때 다시 본문을 이동시키는 이벤트가 실행되지 않도록 합니다.
 
-## 7. 검증 결과
+## 7. 기존 WPF 검증 기록
+
+아래 결과는 Avalonia로 이식하기 전에 Windows에서 수행한 검증입니다.
 
 | 검증 | 결과 |
 |---|---|

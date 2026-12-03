@@ -1,3 +1,12 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -6,13 +15,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Threading;
 using DocShelf.Core;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Win32;
 
 namespace DocShelf.Desktop
 {
@@ -37,20 +40,40 @@ namespace DocShelf.Desktop
             PREVIEW.PositionChanged += OnPositionChangedActioned;
             PREVIEW.LinkActivated += OnLinkActivatedActioned;
             PREVIEW.CodeCopyRequested += OnCopyCodeActioned;
+            PREVIEW.ShortcutPressed += OnPreviewShortcutActioned;
             RELOAD_TIMER = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             RELOAD_TIMER.Tick += OnReloadTimerTickActioned;
             _documentTabList.ItemsSource = DOCUMENT_TABS;
-            CommandBindings.Add(new CommandBinding(CloseDocumentTabCommand, OnCloseDocumentTabActioned));
-            CommandBindings.Add(new CommandBinding(CloseOtherDocumentTabsCommand, OnCloseOtherDocumentTabsActioned));
-            CommandBindings.Add(new CommandBinding(MoveDocumentTabLeftCommand, OnMoveDocumentTabLeftActioned));
-            CommandBindings.Add(new CommandBinding(MoveDocumentTabRightCommand, OnMoveDocumentTabRightActioned));
             InitializeDocumentLibrary();
-            SystemEvents.UserPreferenceChanged += OnSystemPreferenceChangedActioned;
-            _documentWebView.ZoomFactorChanged += (_, _) => UpdateDocumentInfo();
+            AddHandler(KeyDownEvent, OnWindowKeyDownActioned, RoutingStrategies.Tunnel);
+            _tocTree.AddHandler(PointerReleasedEvent, OnTocMouseUpActioned, RoutingStrategies.Tunnel);
+            RegisterDropTarget(_workspaceSidebar, OnDocumentDragOverActioned, OnDocumentDropActioned);
+            RegisterDropTarget(_readerLayout, OnDocumentDragOverActioned, OnDocumentDropActioned);
+            RegisterDropTarget(_homeDropBtn, OnHomeDragOverActioned, OnHomeDropActioned);
+            _homeDropBtn.AddHandler(DragDrop.DragLeaveEvent, OnHomeDragLeaveActioned);
+            RegisterTabStripHandlers();
+            Application.Current!.ActualThemeVariantChanged += OnSystemPreferenceChangedActioned;
             _showTocSidebar = _readerSettings.ShowToc;
             UpdateDocumentControls();
             UpdateHomeDocumentLists();
             _ = ApplyReaderAppearance_async(_readerSettings);
+        }
+
+        private static void RegisterDropTarget(Control target, EventHandler<DragEventArgs> dragOver, EventHandler<DragEventArgs> drop)
+        {
+            DragDrop.SetAllowDrop(target, true);
+            target.AddHandler(DragDrop.DragOverEvent, dragOver);
+            target.AddHandler(DragDrop.DropEvent, drop);
+        }
+
+        internal async Task OpenActivatedDocument_async(string path)
+        {
+            await _startupCompleted.Task;
+            if (!_isClosed && File.Exists(path) && LocalDocumentPaths.IsSupportedDocument(path))
+            {
+                Activate();
+                await OpenDocument_async(path);
+            }
         }
 
         private async void OnOpenFileActioned(object sender, RoutedEventArgs eventArgs)
@@ -60,16 +83,15 @@ namespace DocShelf.Desktop
 
         private async Task OpenFilePicker_async()
         {
-            var picker = new OpenFileDialog
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 Title = AppText.Get("UiOpenDocument"),
-                Filter = AppText.Get("UiDocumentFileFilter"),
-                CheckFileExists = true
-            };
-
-            if (picker.ShowDialog(this) == true)
+                FileTypeFilter = new[] { new FilePickerFileType("Markdown / Text")
+                    { Patterns = new[] { "*.md", "*.markdown", "*.txt" } } }
+            });
+            if (files.FirstOrDefault()?.TryGetLocalPath() is { } path)
             {
-                await OpenDocument_async(picker.FileName);
+                await OpenDocument_async(path);
             }
         }
 
@@ -94,7 +116,6 @@ namespace DocShelf.Desktop
             try
             {
                 var (text, encodingName) = await ReadDocumentText_async(path, readBoundary, token);
-                await PREVIEW.EnsureReady_async();
                 token.ThrowIfCancellationRequested();
 
                 ReadingPosition position = tab.Position;
@@ -115,12 +136,12 @@ namespace DocShelf.Desktop
                 UpdateExportControls();
                 UpdateDocumentInfo();
                 SetDocumentOutline(page);
-                PREVIEW.Show(page);
+                await PREVIEW.Show_async(page, token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or WebView2RuntimeNotFoundException
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                 or COMException or InvalidOperationException)
             {
                 if (!token.IsCancellationRequested)
@@ -164,18 +185,18 @@ namespace DocShelf.Desktop
             }
         }
 
-        private void OnDocumentDragOverActioned(object sender, DragEventArgs eventArgs)
+        private void OnDocumentDragOverActioned(object? sender, DragEventArgs eventArgs)
         {
             eventArgs.Handled = true;
             string? path = GetDroppedPath(eventArgs);
             bool accepted = path is not null && (Directory.Exists(path) ? !_workspaceBusy : LocalDocumentPaths.IsSupportedDocument(path));
-            eventArgs.Effects = accepted ? DragDropEffects.Copy : DragDropEffects.None;
+            eventArgs.DragEffects = accepted ? DragDropEffects.Copy : DragDropEffects.None;
         }
 
-        private async void OnDocumentDropActioned(object sender, DragEventArgs eventArgs)
+        private async void OnDocumentDropActioned(object? sender, DragEventArgs eventArgs)
         {
             eventArgs.Handled = true;
-            eventArgs.Effects = DragDropEffects.None;
+            eventArgs.DragEffects = DragDropEffects.None;
 
             if (GetDroppedPath(eventArgs) is not { } path)
             {
@@ -186,22 +207,20 @@ namespace DocShelf.Desktop
             {
                 if (!_workspaceBusy)
                 {
-                    eventArgs.Effects = DragDropEffects.Copy;
+                    eventArgs.DragEffects = DragDropEffects.Copy;
                     await AddWorkspaceFolder_async(path);
                 }
             }
             else if (LocalDocumentPaths.IsSupportedDocument(path) && File.Exists(path))
             {
-                eventArgs.Effects = DragDropEffects.Copy;
+                eventArgs.DragEffects = DragDropEffects.Copy;
                 await OpenDocument_async(path);
             }
         }
 
         private static string? GetDroppedPath(DragEventArgs eventArgs)
         {
-            return (eventArgs.AllowedEffects & DragDropEffects.Copy) != 0
-                && eventArgs.Data.GetData(DataFormats.FileDrop, autoConvert: false) is string[] { Length: 1 } paths
-                ? paths[0] : null;
+            return eventArgs.DataTransfer.TryGetFiles() is { Length: 1 } files ? files[0].TryGetLocalPath() : null;
         }
 
 
@@ -241,7 +260,7 @@ namespace DocShelf.Desktop
 
         private void OnWatchedFileChangedActioned(object sender, FileSystemEventArgs eventArgs)
         {
-            Dispatcher.BeginInvoke(() =>
+            Dispatcher.UIThread.Post(() =>
             {
                 if (!_isClosed && ReferenceEquals(sender, _watcher))
                 {
@@ -252,7 +271,7 @@ namespace DocShelf.Desktop
 
         private void OnWatcherErrorActioned(object sender, ErrorEventArgs eventArgs)
         {
-            Dispatcher.BeginInvoke(() =>
+            Dispatcher.UIThread.Post(() =>
             {
                 if (!_isClosed && ReferenceEquals(sender, _watcher) && CurrentDocumentPath is { } path)
                 {
@@ -440,7 +459,7 @@ namespace DocShelf.Desktop
         protected override void OnClosed(EventArgs eventArgs)
         {
             _isClosed = true;
-            SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChangedActioned;
+            Application.Current!.ActualThemeVariantChanged -= OnSystemPreferenceChangedActioned;
             _documentExportCancellation?.Cancel();
             _workspaceSearchCancellation?.Cancel();
             _workspaceScanCancellation?.Cancel();

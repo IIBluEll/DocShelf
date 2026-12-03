@@ -1,12 +1,20 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Windows;
 
 namespace DocShelf.Desktop
 {
     internal static class AppText
     {
-        private static bool s_isKorean = UsesKoreanWindowsUi();
+        private static bool s_isKorean = UsesKoreanUi();
         private static ResourceDictionary? s_activeResources;
 
         public static string LanguageCode => s_isKorean ? "ko" : "en";
@@ -17,7 +25,7 @@ namespace DocShelf.Desktop
             {
                 APP_LANGUAGE.KOREAN => true,
                 APP_LANGUAGE.ENGLISH => false,
-                _ => UsesKoreanWindowsUi()
+                _ => UsesKoreanUi()
             };
             if (s_activeResources is not null && s_isKorean == korean)
             {
@@ -31,7 +39,7 @@ namespace DocShelf.Desktop
                 resources.Add(key, korean ? text.Korean : text.English);
             }
 
-            var dictionaries = Application.Current.Resources.MergedDictionaries;
+            var dictionaries = Application.Current!.Resources.MergedDictionaries;
             if (s_activeResources is null)
             {
                 dictionaries.Add(resources);
@@ -55,7 +63,7 @@ namespace DocShelf.Desktop
             return string.Format(CultureInfo.CurrentCulture, Get(key), values);
         }
 
-        private static bool UsesKoreanWindowsUi()
+        private static bool UsesKoreanUi()
         {
             return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ko";
         }
@@ -236,7 +244,7 @@ namespace DocShelf.Desktop
                 ["UiExpandOutline"] = ("문서 개요 펼치기", "Expand Outline"),
                 ["UiCheckFolderName"] = ("폴더 이름을 확인하세요. {0}", "Check the folder name: {0}"),
                 ["UiPreviewClosedDuringExport"] = ("문서 미리보기가 종료되어 내보내기를 완료할 수 없습니다.", "The document preview closed before export completed."),
-                ["UiPdfGenerationFailed"] = ("WebView2에서 PDF 파일을 생성하지 못했습니다.", "WebView2 could not generate the PDF."),
+                ["UiPdfGenerationFailed"] = ("PDF 파일을 생성하지 못했습니다.", "Could not generate the PDF."),
                 ["UiDocumentNotReadyToExport"] = ("현재 문서를 내보낼 준비가 되지 않았습니다.", "The current document is not ready to export."),
                 ["UiStartExportFailed"] = ("문서 내보내기를 시작할 수 없습니다.", "Could not start the export."),
                 ["UiCreateExportBodyFailed"] = ("내보낼 문서 본문을 만들 수 없습니다.", "Could not prepare the document for export."),
@@ -258,7 +266,7 @@ namespace DocShelf.Desktop
                 ["UiAutoRefreshOff"] = ("자동 갱신 꺼짐", "Automatic refresh off"),
                 ["UiRevealDocumentError"] = ("탐색기에서 문서를 표시할 수 없습니다.", "Could not show the document in File Explorer."),
                 ["UiRestoreWindow"] = ("이전 크기로 복원", "Restore window"),
-                ["UiPageNumbersUnavailable"] = ("페이지 번호 표시 (WebView2 131 이상 필요)", "Page numbers require WebView2 131 or later"),
+                ["UiPageNumbersUnavailable"] = ("페이지 번호 표시 (Windows에서 지원)", "Page numbers are available on Windows"),
                 ["UiChooseSaveFolder"] = ("저장 위치 선택", "Choose a save location"),
                 ["UiInvalidFileName"] = ("올바른 파일 이름을 입력하세요.", "Enter a valid file name."),
                 ["UiSelectExistingSaveFolder"] = ("존재하는 저장 폴더를 선택하세요.", "Choose an existing folder."),
