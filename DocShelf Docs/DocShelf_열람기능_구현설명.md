@@ -25,13 +25,13 @@ flowchart LR
 | 파일 | 읽어 볼 코드 | 역할 |
 |---|---|---|
 | `src/DocShelf.Core/MarkdownRenderer.cs` | `Render`, `GetHeadings` | Markdown을 한 번 파싱해 본문 HTML과 `TocItem` 목록을 만듭니다. |
-| `src/DocShelf.Desktop/MainWindow.xaml` | 가운데 `WebView2`, 좌·우 패널 | 왼쪽의 탐색 트리, 가운데의 문서, 오른쪽의 목차를 배치합니다. 두 경계는 드래그로 폭을 조절할 수 있습니다. |
-| `src/DocShelf.Desktop/MainWindow.xaml.cs` | `OpenDocument_async`, `LoadDocument_async` | 파일 선택과 전환, 파일 읽기, 재렌더링, 파일 감시, 창과 미리보기 간 이벤트를 연결합니다. |
-| `src/DocShelf.Desktop/PreviewPage.cs` | `RouteLink`, `ReadingPosition` | 이번 렌더링에 쓰일 HTML, 이미지 및 링크 목록, 시작 스크롤 위치를 묶습니다. |
-| `src/DocShelf.Desktop/LocalDocumentPaths.cs` | `ResolveRelative`, `OpenRead` | 상대 경로의 기준과 허용 범위를 적용하고, 실제 파일을 읽기 전용으로 엽니다. |
-| `src/DocShelf.Desktop/PreviewHost.cs` | `OnResourceRequestedActioned`, `OnMessageReceivedActioned` | WebView2 초기화, 내부 주소에 대한 응답, 스크롤 및 링크 클릭 메시지를 처리합니다. |
+| `src/DocShelf.Desktop/Shell/MainWindow.xaml` | 가운데 `WebView2`, 좌·우 패널 | 왼쪽의 탐색 트리, 가운데의 문서, 오른쪽의 목차를 배치합니다. 두 경계는 드래그로 폭을 조절할 수 있습니다. |
+| `src/DocShelf.Desktop/Shell/MainWindow.xaml.cs`, `src/DocShelf.Desktop/Shell/MainWindow.Documents.cs` | `OpenDocument_async`, `LoadDocument_async` | 파일 선택과 전환, 파일 읽기, 재렌더링, 파일 감시, 창과 미리보기 간 이벤트를 연결합니다. |
+| `src/DocShelf.Desktop/Preview/PreviewPage.cs` | `RouteLink`, `ReadingPosition` | 이번 렌더링에 쓰일 HTML, 이미지 및 링크 목록, 시작 스크롤 위치를 묶습니다. |
+| `src/DocShelf.Desktop/Documents/LocalDocumentPaths.cs` | `ResolveRelative`, `OpenRead` | 상대 경로의 기준과 허용 범위를 적용하고, 실제 파일을 읽기 전용으로 엽니다. |
+| `src/DocShelf.Desktop/Preview/PreviewHost.cs` | `OnResourceRequestedActioned`, `OnMessageReceivedActioned` | WebView2 초기화, 내부 주소에 대한 응답, 스크롤 및 링크 클릭 메시지를 처리합니다. |
 | `src/DocShelf.Desktop/WebAssets/viewer.js` | `renderDiagrams`, `getReadingPosition`, `restorePosition` | 본문 DOM에서 다이어그램·하이라이팅을 적용하고 제목 위치를 계산합니다. |
-| `src/DocShelf.Desktop/MainWindow.Workspaces.cs`, `WorkspaceStore.cs` | `OnWorkspaceExpandedActioned`, `ListChildren`, `Save_async` | 폴더 트리와 Workspace 경로 등록·해제 및 저장을 담당합니다. |
+| `src/DocShelf.Desktop/Shell/MainWindow.Workspaces.cs`, `src/DocShelf.Desktop/Shell/MainWindow.WorkspaceTree.cs`, `src/DocShelf.Desktop/Workspaces/WorkspaceStore.cs` | `OnWorkspaceExpandedActioned`, `ListChildren`, `Save_async` | 폴더 트리와 Workspace 경로 등록·해제 및 저장을 담당합니다. |
 
 `Core`는 파일 경로와 Windows UI 없이도 테스트할 수 있습니다. 이전 `RenderHtml` 호출은 본문 위에 목차를 포함한 문자열을 반환하고, 데스크톱 앱은 새 `Render` 결과를 사용해 본문과 목차를 각 패널에 배치합니다. 표, 체크리스트와 함께 취소선도 처리하도록 Markdig 설정에 추가했습니다. 중복 제목은 Markdig가 생성한 서로 다른 앵커를 본문과 목차에 함께 사용합니다.
 
