@@ -22,24 +22,37 @@ namespace DocShelf.Desktop
         private readonly DispatcherTimer RELOAD_TIMER;
         private FileSystemWatcher? _watcher;
         private CancellationTokenSource? _loadCancellation;
-        private string? _documentPath;
-        private string? _readBoundary;
+        private string? _pendingFindTerm;
         private PreviewPage? _displayedPage;
         private PreviewPage? _readyPage;
-        private ReadingPosition _readingPosition = new();
         private bool _syncingToc;
         private bool _isClosed;
 
         public MainWindow()
         {
+            InitializeReaderSettings();
             InitializeComponent();
             PREVIEW = new PreviewHost(_documentWebView);
             PREVIEW.Ready += OnPreviewReadyActioned;
             PREVIEW.Failed += OnPreviewFailedActioned;
             PREVIEW.PositionChanged += OnPositionChangedActioned;
             PREVIEW.LinkActivated += OnLinkActivatedActioned;
+            PREVIEW.CodeCopyRequested += OnCopyCodeActioned;
             RELOAD_TIMER = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             RELOAD_TIMER.Tick += OnReloadTimerTickActioned;
+            WORKSPACE_REFRESH_TIMER.Tick += OnWorkspaceRefreshTimerActioned;
+            _documentTabList.ItemsSource = DOCUMENT_TABS;
+            CommandBindings.Add(new CommandBinding(CloseDocumentTabCommand, OnCloseDocumentTabActioned));
+            CommandBindings.Add(new CommandBinding(CloseOtherDocumentTabsCommand, OnCloseOtherDocumentTabsActioned));
+            CommandBindings.Add(new CommandBinding(MoveDocumentTabLeftCommand, OnMoveDocumentTabLeftActioned));
+            CommandBindings.Add(new CommandBinding(MoveDocumentTabRightCommand, OnMoveDocumentTabRightActioned));
+            InitializeDocumentLibrary();
+            SystemEvents.UserPreferenceChanged += OnSystemPreferenceChangedActioned;
+            _documentWebView.ZoomFactorChanged += (_, _) => UpdateDocumentInfo();
+            _showTocSidebar = _readerSettings.ShowToc;
+            _allDocumentsNav.IsChecked = true;
+            UpdateDocumentControls();
+            _ = ApplyReaderAppearance_async(_readerSettings);
         }
 
         private async void OnOpenFileActioned(object sender, RoutedEventArgs eventArgs)
@@ -57,21 +70,9 @@ namespace DocShelf.Desktop
             }
         }
 
-        private Task OpenDocument_async(string path, string? readBoundary = null, string? anchor = null)
-        {
-            RELOAD_TIMER.Stop();
-            _documentPath = Path.GetFullPath(path);
-            _readBoundary = readBoundary;
-            _readingPosition = new ReadingPosition(Anchor: anchor, JumpToAnchor: anchor is not null);
-            _readyPage = null;
-            _reloadBtn.IsEnabled = true;
-            StartWatching(_documentPath);
-            return LoadDocument_async(restorePosition: false);
-        }
-
         private async Task LoadDocument_async(bool restorePosition)
         {
-            if (_isClosed || _documentPath is not { } path)
+            if (_isClosed || _activeDocumentTab is not { } tab)
             {
                 return;
             }
@@ -80,28 +81,36 @@ namespace DocShelf.Desktop
             using var request = new CancellationTokenSource();
             _loadCancellation = request;
             CancellationToken token = request.Token;
-            string? readBoundary = _readBoundary;
-            string allowedRoot = GetWorkspaceFor(path) ?? Path.GetDirectoryName(path)!;
+            string path = tab.Path;
+            string? readBoundary = tab.ReadBoundary;
+            READING_MODE mode = tab.Mode;
+            string allowedRoot = GetPreviewRoot(tab);
+            UpdateBreadcrumb();
             _documentStatusTxt.Text = $"{Path.GetFileName(path)} · 읽는 중…";
 
             try
             {
-                string markdown = await ReadMarkdown_async(path, readBoundary, token);
+                var (markdown, encodingName) = await ReadMarkdown_async(path, readBoundary, token);
                 await PREVIEW.EnsureReady_async();
                 token.ThrowIfCancellationRequested();
 
-                ReadingPosition position = _readingPosition;
-                if (restorePosition && _readyPage?.DocumentPath == path)
+                ReadingPosition position = tab.Position;
+                if (restorePosition && !position.JumpToAnchor && _readyPage?.DocumentPath == path)
                 {
                     position = await PREVIEW.GetReadingPosition_async() ?? position;
                 }
 
-                PreviewPage page = await Task.Run(() => new PreviewPage(markdown, path, allowedRoot, position), token);
+                DocumentAppearance appearance = GetDocumentAppearance();
+                PreviewPage page = await Task.Run(() => new PreviewPage(markdown, path, allowedRoot, position, mode, appearance, encodingName), token);
                 token.ThrowIfCancellationRequested();
 
-                _readingPosition = position;
+                tab.Position = position;
                 _readyPage = null;
                 _displayedPage = page;
+                _findDocumentBtn.IsEnabled = false;
+                _toggleFavoriteBtn.IsEnabled = false;
+                UpdateExportControls();
+                UpdateDocumentInfo();
                 _syncingToc = true;
                 _tocList.ItemsSource = page.Headings;
                 _syncingToc = false;
@@ -134,7 +143,7 @@ namespace DocShelf.Desktop
             }
         }
 
-        private static async Task<string> ReadMarkdown_async(string path, string? allowedRoot, CancellationToken token)
+        private static async Task<(string Text, string EncodingName)> ReadMarkdown_async(string path, string? allowedRoot, CancellationToken token)
         {
             const int MAX_ATTEMPTS = 5;
             for (int attempt = 1; ; attempt++)
@@ -144,7 +153,8 @@ namespace DocShelf.Desktop
                 {
                     using FileStream stream = LocalDocumentPaths.OpenRead(path, allowedRoot);
                     using var reader = new StreamReader(stream);
-                    return await reader.ReadToEndAsync(token);
+                    string markdown = await reader.ReadToEndAsync(token);
+                    return (markdown, reader.CurrentEncoding.WebName.ToUpperInvariant());
                 }
                 catch (IOException) when (attempt < MAX_ATTEMPTS)
                 {
@@ -153,14 +163,60 @@ namespace DocShelf.Desktop
             }
         }
 
+        private void OnDocumentDragOverActioned(object sender, DragEventArgs eventArgs)
+        {
+            eventArgs.Handled = true;
+            string? path = GetDroppedPath(eventArgs);
+            bool accepted = path is not null && (Directory.Exists(path) ? !_workspaceBusy : LocalDocumentPaths.IsMarkdown(path));
+            eventArgs.Effects = accepted ? DragDropEffects.Copy : DragDropEffects.None;
+        }
+
+        private async void OnDocumentDropActioned(object sender, DragEventArgs eventArgs)
+        {
+            eventArgs.Handled = true;
+            eventArgs.Effects = DragDropEffects.None;
+
+            if (GetDroppedPath(eventArgs) is not { } path)
+            {
+                return;
+            }
+
+            if (Directory.Exists(path))
+            {
+                if (!_workspaceBusy)
+                {
+                    eventArgs.Effects = DragDropEffects.Copy;
+                    await AddWorkspaceFolder_async(path);
+                }
+            }
+            else if (LocalDocumentPaths.IsMarkdown(path) && File.Exists(path))
+            {
+                eventArgs.Effects = DragDropEffects.Copy;
+                await OpenDocument_async(path);
+            }
+        }
+
+        private static string? GetDroppedPath(DragEventArgs eventArgs)
+        {
+            return (eventArgs.AllowedEffects & DragDropEffects.Copy) != 0
+                && eventArgs.Data.GetData(DataFormats.FileDrop, autoConvert: false) is string[] { Length: 1 } paths
+                ? paths[0] : null;
+        }
+
+
         private void StartWatching(string path)
         {
             _watcher?.Dispose();
             _watcher = null;
+            if (!_readerSettings.AutoRefresh)
+            {
+                return;
+            }
+
             try
             {
                 string directory = Path.GetDirectoryName(path)!;
-                if (_readBoundary is { } boundary)
+                if (_activeDocumentTab?.ReadBoundary is { } boundary)
                 {
                     LocalDocumentPaths.EnsureWithinRoot(directory, boundary);
                 }
@@ -197,7 +253,7 @@ namespace DocShelf.Desktop
         {
             Dispatcher.BeginInvoke(() =>
             {
-                if (!_isClosed && ReferenceEquals(sender, _watcher) && _documentPath is { } path)
+                if (!_isClosed && ReferenceEquals(sender, _watcher) && CurrentDocumentPath is { } path)
                 {
                     StartWatching(path);
                     ScheduleRefresh();
@@ -225,7 +281,7 @@ namespace DocShelf.Desktop
         private Task RefreshDocument_async()
         {
             RELOAD_TIMER.Stop();
-            if (_watcher is null && _documentPath is { } path)
+            if (_watcher is null && CurrentDocumentPath is { } path)
             {
                 StartWatching(path);
             }
@@ -233,28 +289,81 @@ namespace DocShelf.Desktop
             return LoadDocument_async(restorePosition: true);
         }
 
-        private async void OnWindowKeyDownActioned(object sender, KeyEventArgs eventArgs)
+        private async void OnFindDocumentActioned(object sender , RoutedEventArgs eventArgs)
         {
-            if (eventArgs.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None && _documentPath is not null)
+            await OpenDocumentFind_async();
+        }
+
+        private async Task OpenDocumentFind_async(string findTerm = "")
+        {
+            if (_isClosed || _readyPage is not { } page || _activeDocumentTab is not { } tab)
             {
-                eventArgs.Handled = true;
-                await RefreshDocument_async();
+                return;
+            }
+
+            try
+            {
+                if (findTerm.Length > 0 && page.Mode == READING_MODE.READING && !await PREVIEW.ContainsRenderedText_async(findTerm))
+                {
+                    if (!_isClosed && page == _readyPage && tab.Mode == page.Mode)
+                    {
+                        _pendingFindTerm = findTerm;
+                        await ChangeReadingMode_async(tab, READING_MODE.SOURCE);
+                    }
+                    return;
+                }
+
+                if (_isClosed || page != _readyPage || tab.Mode != page.Mode)
+                {
+                    return;
+                }
+
+                await PREVIEW.OpenFindBar_async(findTerm);
+            }
+            catch ( Exception exception ) when ( exception is InvalidOperationException or COMException or NotImplementedException )
+            {
+                if ( !_isClosed && page == _readyPage )
+                {
+                    _documentStatusTxt.Text = "본문 검색창을 열 수 없습니다.";
+                }
             }
         }
 
-        private void OnPreviewReadyActioned(PreviewPage page)
+        private async void OnPreviewReadyActioned(PreviewPage page)
         {
-            if (page == _displayedPage && page.DocumentPath == _documentPath)
+            if (_isClosed || page != _displayedPage || _activeDocumentTab is not { } tab
+                || page.DocumentPath != tab.Path || page.Mode != tab.Mode)
             {
-                _readyPage = page;
-                string watchStatus = _watcher is null ? "자동 갱신을 사용할 수 없음" : "자동 갱신 중";
-                _documentStatusTxt.Text = $"{page.DocumentPath} · {watchStatus}";
+                return;
+            }
+
+            _readyPage = page;
+            tab.HasRendered = true;
+            _findDocumentBtn.IsEnabled = true;
+            UpdateExportControls();
+            UpdateDocumentStatus();
+            if (page.Appearance != GetDocumentAppearance())
+            {
+                _ = ApplyPreviewAppearance_async(page);
+            }
+            if (_recordRecentOnReady)
+            {
+                _recordRecentOnReady = false;
+                RecordDocumentOpened(tab);
+            }
+            UpdateDocumentLibraryControls();
+
+            string? findTerm = _pendingFindTerm;
+            _pendingFindTerm = null;
+            if (findTerm is not null)
+            {
+                await OpenDocumentFind_async(findTerm);
             }
         }
 
         private void OnPreviewFailedActioned(PreviewPage page)
         {
-            if (page == _displayedPage && page.DocumentPath == _documentPath)
+            if (page == _displayedPage && page.DocumentPath == CurrentDocumentPath)
             {
                 _documentStatusTxt.Text = $"{Path.GetFileName(page.DocumentPath)} · 문서 미리보기를 표시할 수 없습니다.";
             }
@@ -262,7 +371,7 @@ namespace DocShelf.Desktop
 
         private async void OnLinkActivatedActioned(PreviewPage page, PreviewLink link)
         {
-            if (page != _readyPage || page.DocumentPath != _documentPath)
+            if (page != _readyPage || _activeDocumentTab is not { } tab || tab.Path != page.DocumentPath)
             {
                 return;
             }
@@ -287,18 +396,24 @@ namespace DocShelf.Desktop
                 return;
             }
 
-            await OpenDocument_async(link.Target, page.AllowedRoot, link.Anchor);
+            string currentRoot = GetPreviewRoot(tab);
+            string allowedRoot = LocalDocumentPaths.IsWithin(page.AllowedRoot, currentRoot) ? currentRoot : page.AllowedRoot;
+            if (LocalDocumentPaths.IsWithin(allowedRoot, link.Target))
+            {
+                await OpenDocument_async(link.Target, allowedRoot, link.Anchor);
+            }
         }
 
         private void OnPositionChangedActioned(PreviewPage page, ReadingPosition position)
         {
-            if (page != _readyPage || _documentPath != page.DocumentPath)
+            if (page != _readyPage || _activeDocumentTab is not { } tab || tab.Path != page.DocumentPath)
             {
                 return;
             }
 
-            _readingPosition = position;
-            TocItem? item = page.Headings.FirstOrDefault(heading => heading.Anchor == position.Anchor);
+            tab.Position = position;
+            string? anchor = position.SourceIsActive ? position.SourceAnchor : position.Anchor;
+            TocItem? item = page.Headings.FirstOrDefault(heading => heading.Anchor == anchor);
             if (!ReferenceEquals(_tocList.SelectedItem, item))
             {
                 _syncingToc = true;
@@ -351,9 +466,16 @@ namespace DocShelf.Desktop
         protected override void OnClosed(EventArgs eventArgs)
         {
             _isClosed = true;
+            SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChangedActioned;
+            _documentExportCancellation?.Cancel();
+            _workspaceSearchCancellation?.Cancel();
+            StopWorkspaceWatchers();
             _loadCancellation?.Cancel();
             RELOAD_TIMER.Stop();
             _watcher?.Dispose();
+            RememberDocumentReadingPosition(_activeDocumentTab);
+            SaveDocumentLibrary();
+            SaveDocumentSession();
             PREVIEW.Dispose();
             base.OnClosed(eventArgs);
         }

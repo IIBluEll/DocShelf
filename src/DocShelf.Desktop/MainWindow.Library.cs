@@ -1,0 +1,259 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Input;
+
+namespace DocShelf.Desktop
+{
+    public partial class MainWindow
+    {
+        private const int RECENT_DOCUMENT_LIMIT = 20;
+        public static RoutedCommand OpenLibraryDocumentCommand { get; } = new(nameof(OpenLibraryDocumentCommand), typeof(MainWindow));
+        public static RoutedCommand RemoveFavoriteDocumentCommand { get; } = new(nameof(RemoveFavoriteDocumentCommand), typeof(MainWindow));
+
+        private readonly DocumentLibraryStore RECENT_STORE = new("recent.json");
+        private readonly DocumentLibraryStore FAVORITES_STORE = new("favorites.json");
+        private readonly ObservableCollection<DocumentLibraryEntry> RECENT_DOCUMENTS = new();
+        private readonly ObservableCollection<DocumentLibraryEntry> FAVORITE_DOCUMENTS = new();
+        private bool _documentLibraryInitialized;
+        private bool _recentDocumentsLoaded;
+        private bool _favoriteDocumentsLoaded;
+        private bool _recentDocumentsDirty;
+        private bool _favoriteDocumentsDirty;
+        private bool _recordRecentOnReady;
+
+        private void InitializeDocumentLibrary()
+        {
+            _recentDocumentsList.ItemsSource = RECENT_DOCUMENTS;
+            _favoriteDocumentsList.ItemsSource = FAVORITE_DOCUMENTS;
+            CommandBindings.Add(new CommandBinding(OpenLibraryDocumentCommand, OnOpenLibraryDocumentActioned));
+            CommandBindings.Add(new CommandBinding(RemoveFavoriteDocumentCommand, OnRemoveFavoriteDocumentActioned));
+        }
+
+        private async Task LoadDocumentLibrary_async()
+        {
+            var lists = await Task.Run(() => (Recent: LoadDocumentList(RECENT_STORE), Favorites: LoadDocumentList(FAVORITES_STORE)));
+            if (_isClosed)
+            {
+                return;
+            }
+
+            _documentLibraryInitialized = true;
+            _recentDocumentsLoaded = lists.Recent is not null;
+            _favoriteDocumentsLoaded = lists.Favorites is not null;
+            if (lists.Recent is not null)
+            {
+                DocumentLibraryEntry[] recent = RECENT_DOCUMENTS.Concat(lists.Recent)
+                    .OrderByDescending(entry => entry.LastOpenedAt).DistinctBy(entry => entry.Path, StringComparer.OrdinalIgnoreCase)
+                    .Take(RECENT_DOCUMENT_LIMIT).ToArray();
+                RECENT_DOCUMENTS.Clear();
+                foreach (DocumentLibraryEntry entry in recent)
+                {
+                    RECENT_DOCUMENTS.Add(entry);
+                }
+            }
+
+            if (lists.Favorites is not null)
+            {
+                foreach (DocumentLibraryEntry entry in lists.Favorites.OrderByDescending(entry => entry.AddedAt))
+                {
+                    DocumentLibraryEntry? recent = FindLibraryEntry(RECENT_DOCUMENTS, entry.Path);
+                    DocumentLibraryEntry current = recent is not null && recent.LastOpenedAt > entry.LastOpenedAt
+                        ? entry with { LastOpenedAt = recent.LastOpenedAt, Position = recent.Position, Mode = recent.Mode }
+                        : entry;
+                    FAVORITE_DOCUMENTS.Add(current);
+                    _favoriteDocumentsDirty |= current != entry;
+                }
+            }
+
+            UpdateDocumentLibraryControls();
+            SaveDocumentLibrary();
+        }
+
+        private static DocumentLibraryEntry[]? LoadDocumentList(DocumentLibraryStore store)
+        {
+            try
+            {
+                return store.Load();
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Trace.TraceWarning("DocShelf 문서 목록을 불러올 수 없습니다. {0}", exception.Message);
+                return null;
+            }
+        }
+
+        private static DocumentLibraryEntry? FindLibraryEntry(ObservableCollection<DocumentLibraryEntry> entries, string? path)
+        {
+            return entries.FirstOrDefault(entry => string.Equals(entry.Path, path, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private void RecordDocumentOpened(DocumentTab tab)
+        {
+            DateTimeOffset openedAt = DateTimeOffset.UtcNow;
+            if (FindLibraryEntry(RECENT_DOCUMENTS, tab.Path) is { } previous)
+            {
+                RECENT_DOCUMENTS.Remove(previous);
+            }
+
+            RECENT_DOCUMENTS.Insert(0, new DocumentLibraryEntry(tab.Path, openedAt, tab.Position, tab.Mode));
+            if (RECENT_DOCUMENTS.Count > RECENT_DOCUMENT_LIMIT)
+            {
+                RECENT_DOCUMENTS.RemoveAt(RECENT_DOCUMENTS.Count - 1);
+            }
+            _recentDocumentsDirty = true;
+
+            if (FindLibraryEntry(FAVORITE_DOCUMENTS, tab.Path) is { } favorite)
+            {
+                FAVORITE_DOCUMENTS[FAVORITE_DOCUMENTS.IndexOf(favorite)] = favorite with
+                {
+                    LastOpenedAt = openedAt,
+                    Position = tab.Position,
+                    Mode = tab.Mode
+                };
+                _favoriteDocumentsDirty = true;
+            }
+
+            SaveDocumentLibrary();
+        }
+
+        private void RememberDocumentReadingPosition(DocumentTab? tab)
+        {
+            if (tab is not { HasRendered: true })
+            {
+                return;
+            }
+
+            _recentDocumentsDirty |= UpdateLibraryPosition(RECENT_DOCUMENTS, tab);
+            _favoriteDocumentsDirty |= UpdateLibraryPosition(FAVORITE_DOCUMENTS, tab);
+        }
+
+        private static bool UpdateLibraryPosition(ObservableCollection<DocumentLibraryEntry> entries, DocumentTab tab)
+        {
+            if (FindLibraryEntry(entries, tab.Path) is not { } entry || (entry.Position == tab.Position && entry.Mode == tab.Mode))
+            {
+                return false;
+            }
+
+            entries[entries.IndexOf(entry)] = entry with { Position = tab.Position, Mode = tab.Mode };
+            return true;
+        }
+
+        private void UpdateDocumentLibraryControls()
+        {
+            _recentDocumentsEmptyTxt.Visibility = RECENT_DOCUMENTS.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _recentDocumentsEmptyTxt.Text = !_documentLibraryInitialized ? "불러오는 중…"
+                : _recentDocumentsLoaded ? "최근에 열람한 문서가 없습니다." : "최근 열람 목록을 불러올 수 없습니다.";
+            _favoriteDocumentsEmptyTxt.Visibility = FAVORITE_DOCUMENTS.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _favoriteDocumentsEmptyTxt.Text = !_documentLibraryInitialized ? "불러오는 중…"
+                : _favoriteDocumentsLoaded ? "즐겨찾기에 추가한 문서가 없습니다." : "즐겨찾기 목록을 불러올 수 없습니다.";
+
+            bool isFavorite = FindLibraryEntry(FAVORITE_DOCUMENTS, CurrentDocumentPath) is not null;
+            _toggleFavoriteBtn.IsEnabled = _favoriteDocumentsLoaded && _readyPage is not null;
+            _toggleFavoriteBtn.Content = isFavorite ? "★  즐겨찾기" : "☆  즐겨찾기";
+            string label = isFavorite ? "현재 문서를 즐겨찾기에서 제거" : "현재 문서를 즐겨찾기에 추가";
+            _toggleFavoriteBtn.ToolTip = label;
+            AutomationProperties.SetName(_toggleFavoriteBtn, label);
+        }
+
+        private async void OnOpenLibraryDocumentActioned(object sender, ExecutedRoutedEventArgs eventArgs)
+        {
+            if (eventArgs.Parameter is not DocumentLibraryEntry entry)
+            {
+                return;
+            }
+
+            if (!File.Exists(entry.Path))
+            {
+                _documentStatusTxt.Text = $"문서가 이동·삭제되었거나 접근할 수 없습니다. {entry.Path}";
+                return;
+            }
+
+            if (FindDocumentTab(entry.Path) is { } tab)
+            {
+                if (tab != _activeDocumentTab || _readyPage is null)
+                {
+                    await ActivateDocumentTab_async(tab);
+                }
+                return;
+            }
+
+            string root = GetWorkspaceFor(entry.Path) ?? Path.GetDirectoryName(entry.Path)!;
+            await OpenDocument_async(entry.Path, root, savedPosition: entry.Position, mode: entry.Mode);
+        }
+
+        private void OnToggleFavoriteDocumentActioned(object sender, RoutedEventArgs eventArgs)
+        {
+            if (!_favoriteDocumentsLoaded || _activeDocumentTab is not { } tab || _readyPage is null)
+            {
+                return;
+            }
+
+            if (FindLibraryEntry(FAVORITE_DOCUMENTS, tab.Path) is { } favorite)
+            {
+                RemoveFavoriteDocument(favorite);
+                return;
+            }
+
+            DateTimeOffset addedAt = DateTimeOffset.UtcNow;
+            DateTimeOffset openedAt = FindLibraryEntry(RECENT_DOCUMENTS, tab.Path)?.LastOpenedAt ?? addedAt;
+            FAVORITE_DOCUMENTS.Insert(0, new DocumentLibraryEntry(tab.Path, openedAt, tab.Position, tab.Mode, addedAt));
+            _favoriteDocumentsDirty = true;
+            UpdateDocumentLibraryControls();
+            SaveDocumentLibrary();
+        }
+
+        private void OnRemoveFavoriteDocumentActioned(object sender, ExecutedRoutedEventArgs eventArgs)
+        {
+            if (eventArgs.Parameter is DocumentLibraryEntry entry && FindLibraryEntry(FAVORITE_DOCUMENTS, entry.Path) is { } favorite)
+            {
+                RemoveFavoriteDocument(favorite);
+            }
+        }
+
+        private void RemoveFavoriteDocument(DocumentLibraryEntry favorite)
+        {
+            FAVORITE_DOCUMENTS.Remove(favorite);
+            _favoriteDocumentsDirty = true;
+            UpdateDocumentLibraryControls();
+            SaveDocumentLibrary();
+        }
+
+        private void SaveDocumentLibrary()
+        {
+            if (_recentDocumentsLoaded && _recentDocumentsDirty)
+            {
+                _recentDocumentsDirty = !TrySaveDocumentList(RECENT_STORE, RECENT_DOCUMENTS, "최근 열람");
+            }
+
+            if (_favoriteDocumentsLoaded && _favoriteDocumentsDirty)
+            {
+                _favoriteDocumentsDirty = !TrySaveDocumentList(FAVORITES_STORE, FAVORITE_DOCUMENTS, "즐겨찾기");
+            }
+        }
+
+        private bool TrySaveDocumentList(DocumentLibraryStore store, ObservableCollection<DocumentLibraryEntry> entries, string label)
+        {
+            try
+            {
+                store.Save(entries.ToArray());
+                return true;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                if (!_isClosed)
+                {
+                    _documentStatusTxt.Text = $"{label} 목록을 저장할 수 없습니다. {exception.Message}";
+                }
+                Trace.TraceWarning("DocShelf {0} 목록을 저장할 수 없습니다. {1}", label, exception.Message);
+                return false;
+            }
+        }
+    }
+}

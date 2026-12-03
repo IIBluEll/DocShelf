@@ -77,21 +77,32 @@ namespace DocShelf.Core
         private static IReadOnlyList<TocItem> GetHeadings(MarkdownDocument document)
         {
             var headings = new List<TocItem>();
+            var usedIds = new HashSet<string>(StringComparer.Ordinal);
             using var titleWriter = new StringWriter();
             var titleRenderer = new HtmlRenderer(titleWriter) { EnableHtmlForInline = false };
 
             foreach (HeadingBlock heading in document.Descendants<HeadingBlock>())
             {
-                string? id = heading.TryGetAttributes()?.Id;
-                if (string.IsNullOrEmpty(id) || heading.Inline is null)
+                HtmlAttributes? attributes = heading.TryGetAttributes();
+                if (attributes is null || attributes.Id is not { Length: > 0 } id || heading.Inline is null)
                 {
                     continue;
                 }
 
+                string baseId = id;
+                for (int suffix = 1; !usedIds.Add(id); suffix++)
+                {
+                    id = $"{baseId}-{suffix}";
+                }
+                attributes.Id = id;
+
                 titleWriter.GetStringBuilder().Clear();
                 titleRenderer.Render(heading.Inline);
                 string title = WebUtility.HtmlDecode(titleWriter.ToString()).Trim();
-                headings.Add(new TocItem(id, title.Length == 0 ? id : title, heading.Level));
+                headings.Add(new TocItem(id, title.Length == 0 ? id : title, heading.Level)
+                {
+                    SourceOffset = heading.Span.Start
+                });
             }
 
             return headings.AsReadOnly();
@@ -101,6 +112,7 @@ namespace DocShelf.Core
     public sealed record TocItem(string Anchor, string Title, int Level)
     {
         public int Indent => (Level - 1) * 12;
+        public int SourceOffset { get; init; }
     }
 
     public sealed record RenderedMarkdown(string BodyHtml, IReadOnlyList<TocItem> Headings);

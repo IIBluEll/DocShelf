@@ -1,0 +1,100 @@
+<Window x:Class="DocShelf.Desktop.ReaderSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="환경 설정" Width="900" Height="690" MinWidth="540" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="14"
+        Background="{DynamicResource ReaderSurface}" Foreground="{DynamicResource ReaderText}">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="46" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Height="47" Background="{DynamicResource ReaderChrome}">
+            <Button DockPanel.Dock="Right" Content="×" Width="46" FontSize="19" Click="OnCancelActioned"
+                    AutomationProperties.Name="닫기" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+            <TextBlock Text="환경 설정" FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center" Margin="20,0" />
+        </DockPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,1,0,0" Padding="24,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="취소" IsCancel="True" MinWidth="74" Margin="0,0,8,0" Style="{StaticResource ReaderOutlineButton}" />
+                    <Button Content="저장" IsDefault="True" MinWidth="74" Style="{StaticResource ReaderPrimaryButton}" Click="OnSaveActioned" />
+                </StackPanel>
+                <Button Content="기본값 복원" HorizontalAlignment="Left" Style="{StaticResource ReaderOutlineButton}"
+                        Click="OnRestoreDefaultsActioned" />
+            </DockPanel>
+        </Border>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="26,18,26,22">
+                <TextBlock Text="디스플레이" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12" />
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="42" /><RowDefinition Height="42" /><RowDefinition Height="42" />
+                        <RowDefinition Height="42" /><RowDefinition Height="42" /><RowDefinition Height="42" /><RowDefinition Height="42" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="애플리케이션 테마" VerticalAlignment="Center" />
+                    <ComboBox x:Name="_themeDrop" Grid.Column="1" Margin="0,4" AutomationProperties.Name="애플리케이션 테마">
+                        <ComboBoxItem Content="시스템 설정" /><ComboBoxItem Content="Light" /><ComboBoxItem Content="Dark" />
+                    </ComboBox>
+                    <TextBlock Grid.Row="1" Text="문서 스타일" VerticalAlignment="Center" />
+                    <ComboBox x:Name="_styleDrop" Grid.Row="1" Grid.Column="1" Margin="0,4" AutomationProperties.Name="문서 스타일">
+                        <ComboBoxItem Content="Clean" /><ComboBoxItem Content="Developer" /><ComboBoxItem Content="Paper" />
+                    </ComboBox>
+                    <TextBlock Grid.Row="2" Text="본문 글꼴" VerticalAlignment="Center" />
+                    <ComboBox x:Name="_fontDrop" Grid.Row="2" Grid.Column="1" Margin="0,4" AutomationProperties.Name="본문 글꼴">
+                        <ComboBoxItem Content="시스템 글꼴" /><ComboBoxItem Content="고딕" /><ComboBoxItem Content="명조" />
+                    </ComboBox>
+                    <TextBlock Grid.Row="3" Text="본문 글자 크기" VerticalAlignment="Center" />
+                    <Border Grid.Row="3" Grid.Column="1" CornerRadius="4" BorderBrush="{DynamicResource ReaderBorder}"
+                            BorderThickness="1" Background="{DynamicResource ReaderSidebar}" Margin="0,4" Padding="9,0">
+                        <DockPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="_fontSizeTxt" DockPanel.Dock="Right" Width="58" TextAlignment="Right" />
+                            <Slider x:Name="_fontSizeSlider" Minimum="12" Maximum="26" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    AutomationProperties.Name="본문 글자 크기" />
+                        </DockPanel>
+                    </Border>
+                    <TextBlock Grid.Row="4" Text="줄 간격" VerticalAlignment="Center" />
+                    <Border Grid.Row="4" Grid.Column="1" CornerRadius="4" BorderBrush="{DynamicResource ReaderBorder}"
+                            BorderThickness="1" Background="{DynamicResource ReaderSidebar}" Margin="0,4" Padding="9,0">
+                        <DockPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="_lineHeightTxt" DockPanel.Dock="Right" Width="58" TextAlignment="Right" />
+                            <Slider x:Name="_lineHeightSlider" Minimum="1.2" Maximum="2.2" TickFrequency="0.1" IsSnapToTickEnabled="True"
+                                    AutomationProperties.Name="줄 간격" />
+                        </DockPanel>
+                    </Border>
+                    <TextBlock Grid.Row="5" Text="본문 최대 너비" VerticalAlignment="Center" />
+                    <Border Grid.Row="5" Grid.Column="1" CornerRadius="4" BorderBrush="{DynamicResource ReaderBorder}"
+                            BorderThickness="1" Background="{DynamicResource ReaderSidebar}" Margin="0,4" Padding="9,0">
+                        <DockPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="_contentWidthTxt" DockPanel.Dock="Right" Width="58" TextAlignment="Right" />
+                            <Slider x:Name="_contentWidthSlider" Minimum="600" Maximum="1600" TickFrequency="20" IsSnapToTickEnabled="True"
+                                    AutomationProperties.Name="본문 최대 너비" />
+                        </DockPanel>
+                    </Border>
+                    <TextBlock Grid.Row="6" Text="코드 블록 테마" VerticalAlignment="Center" />
+                    <ComboBox x:Name="_codeThemeDrop" Grid.Row="6" Grid.Column="1" Margin="0,4" AutomationProperties.Name="코드 블록 테마">
+                        <ComboBoxItem Content="문서 스타일 따르기" /><ComboBoxItem Content="Light" /><ComboBoxItem Content="Dark" />
+                    </ComboBox>
+                </Grid>
+                <Border BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,1,0,0" Margin="0,16,0,13" />
+                <TextBlock Text="문서 열람 및 파일 관리" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,9" />
+                <CheckBox x:Name="_lineNumbersCheck" Content="코드 블록 줄 번호 표시" Margin="0,4" />
+                <CheckBox x:Name="_tocCheck" Content="자동 목차 표시" Margin="0,4" />
+                <CheckBox x:Name="_autoRefreshCheck" Content="파일 변경 시 자동 갱신" Margin="0,4" />
+                <CheckBox x:Name="_restoreSessionCheck" Content="시작 시 이전 문서 복원" Margin="0,4" />
+                <Border x:Name="_samplePanel" CornerRadius="6" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="1"
+                        Margin="0,14,0,0" Padding="14" HorizontalAlignment="Stretch">
+                    <StackPanel>
+                        <TextBlock x:Name="_sampleHeadingTxt" Text="문서 미리보기" FontWeight="SemiBold" Margin="0,0,0,5" />
+                        <TextBlock x:Name="_sampleBodyTxt" Text="글자 크기와 줄 간격을 이곳에서 확인할 수 있습니다. 본문 스타일과 코드 블록 테마는 열린 문서에도 바로 반영됩니다."
+                                   TextWrapping="Wrap" />
+                        <Border x:Name="_sampleCodePanel" CornerRadius="4" Padding="9,4" Margin="0,8,0,0">
+                            <TextBlock x:Name="_sampleCodeTxt" Text="public void OpenDocument()" FontFamily="Consolas" FontSize="13" />
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
