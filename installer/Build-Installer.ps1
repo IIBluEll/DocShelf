@@ -1,6 +1,5 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)]
     [ValidatePattern('\A[0-9]+\.[0-9]+\.[0-9]+\z')]
     [string] $Version,
 
@@ -11,6 +10,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+$repositoryRoot = Split-Path -Parent $PSScriptRoot
+if (-not $Version) {
+    $buildProperties = [xml](Get-Content -LiteralPath (Join-Path $repositoryRoot 'Directory.Build.props') -Raw)
+    $Version = $buildProperties.Project.PropertyGroup.Version
+}
+
 if (-not $IsccPath) {
     $IsccPath = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
 }
@@ -19,7 +24,6 @@ if (-not $IsccPath) {
 }
 $IsccPath = (Get-Item -LiteralPath $IsccPath).FullName
 
-$repositoryRoot = Split-Path -Parent $PSScriptRoot
 $outputPath = (New-Item -ItemType Directory -Path (Join-Path $repositoryRoot 'artifacts/installer') -Force).FullName
 $buildPath = (New-Item -ItemType Directory -Path (Join-Path $outputPath ('build-' + [Guid]::NewGuid().ToString('N')))).FullName
 $publishPath = Join-Path $buildPath 'publish'

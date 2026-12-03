@@ -7,7 +7,7 @@ DocShelf는 Windows에서 프로젝트의 Markdown 문서를 읽는 로컬 앱�
 | 주요 사용자 | 개발자와 AI 코딩 도구 사용자 |
 | 지원 환경 | Windows 데스크톱 |
 | 이용 방식 | 로컬 파일 열기, 프로젝트 폴더 탐색, 오프라인 열람 |
-| 배포 방식 | Windows 설치 프로그램, Portable ZIP |
+| 배포 방식 | GitHub Releases 설치 프로그램, Microsoft Store MSIX |
 | 개발 목표 | 개인 개발 생산성 향상 및 오픈소스 배포 |
 
 ## 다른 PC에서 이어서 개발하기
@@ -76,7 +76,7 @@ Markdown 원본과 이미지는 기존 경로에서 읽습니다. 설정과 Work
 - macOS·Linux 및 Android·iOS 앱
 - 플러그인 시스템
 
-소스는 공개 GitHub 저장소에서 관리하며 Windows 앱은 GitHub Releases로 배포합니다. DocShelf는 [MIT 라이선스](LICENSE)로 배포합니다.
+소스는 공개 GitHub 저장소에서 관리합니다. Windows 앱은 GitHub Releases용 설치 프로그램과 Microsoft Store용 MSIX로 빌드할 수 있습니다. DocShelf는 [MIT 라이선스](LICENSE)로 배포합니다.
 
 ## Windows 설치 프로그램
 
@@ -86,10 +86,26 @@ Windows x64용 설치 파일에는 .NET 9 데스크톱 런타임이 포함됩니
 
 ### 설치 파일 빌드
 
-[Inno Setup 7](https://jrsoftware.org/inno-setup/downloads)과 .NET 9 SDK를 설치한 Windows PC에서 저장소 루트의 PowerShell로 실행합니다. `-Version`에는 배포할 버전을 입력합니다.
+[Inno Setup 7](https://jrsoftware.org/inno-setup/downloads)과 .NET 9 SDK를 설치한 Windows PC에서 저장소 루트의 PowerShell로 실행합니다. 기본 버전은 `Directory.Build.props`의 `Version`이며, 필요하면 `-Version`으로 지정할 수 있습니다.
 
 ```powershell
-.\installer\Build-Installer.ps1 -Version 0.1.0 -IsccPath 'C:\Program Files\Inno Setup 7\ISCC.exe'
+.\installer\Build-Installer.ps1 -IsccPath 'C:\Program Files\Inno Setup 7\ISCC.exe'
 ```
 
 `ISCC.exe`가 `PATH`에 있으면 `-IsccPath`를 생략할 수 있습니다. 미리 받은 Microsoft WebView2 Evergreen Bootstrapper는 `-WebView2BootstrapperPath`로 지정합니다. 빌드 후 `artifacts\installer`에서 `DocShelf-<버전>-win-x64-setup.exe`와 `.exe.sha256`을 확인하고 두 파일을 같은 버전의 GitHub Release에 첨부합니다.
+
+## Microsoft Store 패키지
+
+.NET 9 SDK와 [Windows SDK](https://learn.microsoft.com/windows/apps/windows-sdk/downloads)가 설치된 Windows PC에서 빌드합니다.
+
+```powershell
+.\installer\Build-StorePackage.ps1
+```
+
+기본 경로에 Windows SDK가 없다면 `-MakeAppxPath`로 `MakeAppx.exe` 경로를 지정합니다. 빌드 결과는 `artifacts\store\DocShelf-1.0.0-win-x64.msix`입니다. 패키지에는 .NET 9 데스크톱 런타임이 포함되며, Windows 11에 기본 제공되는 WebView2 Runtime을 사용합니다. 패키지 버전은 `Directory.Build.props`의 앱 버전에 Store용 네 번째 자리 `0`을 붙인 값입니다.
+
+Partner Center에서 DocShelf 제품의 **Packages**에 `.msix`를 업로드합니다. 패키지 ID는 `Team5DD.DocShelf`이고, 게시자 표시 이름은 `Team 5DD`입니다. Microsoft Store가 심사 후 배포용으로 서명합니다. [개인정보 처리방침](PRIVACY.md)의 공개 URL과 앱 설명, 스크린샷, 연령 등급 설문도 제출 정보에 등록합니다.
+
+심사에서 `runFullTrust` 설명이 필요하면 다음 문구를 사용할 수 있습니다.
+
+> DocShelf is a WPF desktop application that runs with the current user's permissions. It opens Markdown and text files selected by the user, watches files for changes, and exports documents to user-selected locations. It does not request administrator access.
