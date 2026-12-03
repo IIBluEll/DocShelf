@@ -34,6 +34,13 @@ namespace DocShelf.Desktop
         {
             InitializeReaderSettings();
             InitializeComponent();
+            PropertyChanged += (_, args) =>
+            {
+                if (args.Property == WindowStateProperty)
+                {
+                    UpdateMaximizeButton();
+                }
+            };
             PREVIEW = new PreviewHost(_documentWebView);
             PREVIEW.Ready += OnPreviewReadyActioned;
             PREVIEW.Failed += OnPreviewFailedActioned;
@@ -425,11 +432,17 @@ namespace DocShelf.Desktop
             }
         }
 
-        private void OnPositionChangedActioned(PreviewPage page, ReadingPosition position)
+        private void OnPositionChangedActioned(PreviewPage page, ReadingPosition position, double pixelRatio)
         {
             if (page != _readyPage || _activeDocumentTab is not { } tab || tab.Path != page.DocumentPath)
             {
                 return;
+            }
+
+            if (double.IsFinite(pixelRatio) && pixelRatio > 0 && Math.Abs(pixelRatio / RenderScaling - _previewZoom) >= 0.005)
+            {
+                _previewZoom = pixelRatio / RenderScaling;
+                UpdateDocumentInfo();
             }
 
             tab.Position = position;

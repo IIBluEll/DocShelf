@@ -25,6 +25,7 @@ namespace DocShelf.Desktop
         private ReaderSettings _appearanceSettings = new();
         private ReaderSettingsView? _settingsView;
         private bool _darkAppearance;
+        private double _previewZoom = 1;
 
         private void InitializeReaderSettings()
         {
@@ -239,6 +240,12 @@ namespace DocShelf.Desktop
         {
             _documentStatusTxt.Tag = null;
             _documentStatusTxt.Text = message;
+            UpdateStatusBarVisibility();
+        }
+
+        private void UpdateStatusBarVisibility()
+        {
+            _statusBar.IsVisible = !(_welcomePanel.IsVisible && Equals(_documentStatusTxt.Tag, "Empty"));
         }
 
         private void UpdateDocumentStatus()
@@ -257,7 +264,7 @@ namespace DocShelf.Desktop
         private void UpdateDocumentInfo()
         {
             _documentInfoTxt.Text = _readyPage is { } page
-                ? $"{page.EncodingName}  ·  {(page.IsPlainText ? "TXT" : "Markdown")}" : string.Empty;
+                ? $"{page.EncodingName}  ·  {(page.IsPlainText ? "TXT" : "Markdown")}  ·  {_previewZoom:P0}" : string.Empty;
         }
 
         private void OnRevealDocumentActioned(object sender, RoutedEventArgs eventArgs)
@@ -292,6 +299,41 @@ namespace DocShelf.Desktop
             {
                 SetDocumentStatus(AppText.Get("UiRevealDocumentError"));
             }
+        }
+
+        private void OnTitleBarPointerPressedActioned(object? sender, PointerPressedEventArgs eventArgs)
+        {
+            if (!eventArgs.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+
+            if (eventArgs.ClickCount == 2)
+            {
+                ToggleMaximized();
+            }
+            else
+            {
+                BeginMoveDrag(eventArgs);
+            }
+            eventArgs.Handled = true;
+        }
+
+        private void OnMinimizeWindowActioned(object? sender, RoutedEventArgs eventArgs) => WindowState = WindowState.Minimized;
+
+        private void OnMaximizeWindowActioned(object? sender, RoutedEventArgs eventArgs) => ToggleMaximized();
+
+        private void OnCloseWindowActioned(object? sender, RoutedEventArgs eventArgs) => Close();
+
+        private void ToggleMaximized() =>
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+        private void UpdateMaximizeButton()
+        {
+            bool maximized = WindowState == WindowState.Maximized;
+            _maximizeWindowBtn.Content = maximized ? "❐" : "□";
+            _maximizeWindowBtn.SetResourceReference(Avalonia.Automation.AutomationProperties.NameProperty,
+                maximized ? "UiRestoreWindow" : "UiMaximize");
         }
 
     }

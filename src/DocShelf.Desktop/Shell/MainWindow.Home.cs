@@ -105,7 +105,7 @@ namespace DocShelf.Desktop
                 ToggleWorkspaceSidebar();
             }
 
-            item.IsSelected = true;
+            _workspaceTree.SelectedItem = item;
             item.IsExpanded = true;
             item.BringIntoView();
         }

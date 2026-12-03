@@ -122,6 +122,7 @@ namespace DocShelf.Desktop
             _supportNavBtn.Tag = _showSupportPage ? "Active" : null;
             bool showHome = !showReader && !IsSettingsOrSupportOpen;
             _welcomePanel.IsVisible = showHome;
+            UpdateStatusBarVisibility();
             _homeBtn.Tag = showHome ? "Active" : null;
             SyncWorkspaceDocumentSelection();
             UpdateTocVisibility();
@@ -358,6 +359,7 @@ namespace DocShelf.Desktop
             PREVIEW.Clear();
             _documentStatusTxt.SetResourceReference(TextBlock.TextProperty, "UiEmptyDocumentStatus");
             _documentStatusTxt.Tag = "Empty";
+            UpdateStatusBarVisibility();
             SaveDocumentLibrary();
         }
 

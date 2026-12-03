@@ -4,5 +4,6 @@
     <Application.Styles>
         <FluentTheme />
         <StyleInclude Source="avares://DocShelf.Desktop/Settings/ReaderStyles.axaml" />
+        <StyleInclude Source="avares://DocShelf.Desktop/Settings/ReaderTemplates.axaml" />
     </Application.Styles>
 </Application>

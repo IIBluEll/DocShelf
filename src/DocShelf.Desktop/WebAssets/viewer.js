@@ -76,7 +76,7 @@
         if (ready && !scrollFrame) {
             scrollFrame = window.requestAnimationFrame(() => {
                 scrollFrame = 0;
-                post({ type: "position", position: getReadingPosition() });
+                post({ type: "position", position: getReadingPosition(), pixelRatio: window.devicePixelRatio });
             });
         }
     }

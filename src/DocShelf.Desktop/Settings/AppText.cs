@@ -168,6 +168,8 @@ namespace DocShelf.Desktop
                 ["UiExportFormat"] = ("내보내기 형식", "Export format"),
                 ["UiPdfFormatHint"] = ("인쇄 및 공유", "Print and share"),
                 ["UiHtmlFormatHint"] = ("웹에서 열람", "View in a browser"),
+                ["UiHtmlExportTheme"] = ("HTML 테마", "HTML theme"),
+                ["UiHtmlCurrentTheme"] = ("현재 문서 테마", "Current document theme"),
                 ["UiFileName"] = ("파일 이름", "File name"),
                 ["UiSaveLocation"] = ("저장 위치", "Save to"),
                 ["UiBrowse"] = ("찾아보기…", "Browse…"),

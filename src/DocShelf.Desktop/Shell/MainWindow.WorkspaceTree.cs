@@ -30,7 +30,7 @@ namespace DocShelf.Desktop
 
             if (expandPath is not null && FindWorkspaceRoot(expandPath) is { } item)
             {
-                item.IsSelected = true;
+                _workspaceTree.SelectedItem = item;
                 item.IsExpanded = true;
             }
 
@@ -128,8 +128,17 @@ namespace DocShelf.Desktop
 
             string? path = IsSettingsOrSupportOpen ? null : CurrentDocumentPath;
             TreeViewItem? selectedItem = _workspaceTree.SelectedItem as TreeViewItem;
-            if (selectedItem?.Tag is WorkspaceEntry { IsDirectory: false } selected
-                && string.Equals(selected.Path, path, StringComparison.OrdinalIgnoreCase))
+            TreeViewItem? target = null;
+            if (path is not null && GetWorkspaceFor(path) is { } root && FindWorkspaceRoot(root) is { } rootItem)
+            {
+                target = FindVisibleWorkspaceDocument(rootItem, path);
+            }
+            else if (path is null && selectedItem?.Tag is WorkspaceEntry { IsDirectory: true })
+            {
+                target = selectedItem;
+            }
+
+            if (ReferenceEquals(selectedItem, target))
             {
                 return;
             }
@@ -137,15 +146,7 @@ namespace DocShelf.Desktop
             _syncingWorkspaceTree = true;
             try
             {
-                if (path is not null && GetWorkspaceFor(path) is { } root && FindWorkspaceRoot(root) is { } rootItem
-                    && FindVisibleWorkspaceDocument(rootItem, path) is { } document)
-                {
-                    document.IsSelected = true;
-                }
-                else if (selectedItem?.Tag is WorkspaceEntry { IsDirectory: false })
-                {
-                    selectedItem.IsSelected = false;
-                }
+                _workspaceTree.SelectedItem = target;
             }
             finally
             {
@@ -188,6 +189,7 @@ namespace DocShelf.Desktop
         private TreeViewItem CreateWorkspaceItem(WorkspaceEntry entry, string root)
         {
             var item = new TreeViewItem { Header = entry.Name, Tag = entry, DataContext = root };
+            item.Classes.Add(entry.IsDirectory ? "WorkspaceFolder" : "WorkspaceDocument");
             ToolTip.SetTip(item, entry.Path);
             if (entry.IsRoot)
             {

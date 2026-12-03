@@ -35,6 +35,7 @@ namespace DocShelf.Desktop
             }
 
             _outlineDocumentPath = page?.DocumentPath;
+            _tocTree.SelectedItem = null;
             _tocTree.Items.Clear();
             OUTLINE_NODES.Clear();
             _tocEmptyTxt.IsVisible = page?.Headings.Count == 0;
@@ -88,17 +89,11 @@ namespace DocShelf.Desktop
             {
                 return;
             }
-            if (target is not null)
+
+            _tocTree.SelectedItem = target;
+            if (_tocTree.IsVisible)
             {
-                target.IsSelected = true;
-                if (_tocTree.IsVisible)
-                {
-                    target.BringIntoView();
-                }
-            }
-            else if (_tocTree.SelectedItem is TreeViewItem previouslySelected)
-            {
-                previouslySelected.IsSelected = false;
+                target?.BringIntoView();
             }
         }
 

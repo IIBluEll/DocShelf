@@ -1,6 +1,7 @@
 using System;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 
@@ -20,6 +21,10 @@ namespace DocShelf.Desktop
             Resources["ShortcutNextTab"] = "Ctrl+Tab";
             Resources["ShortcutPreviousTab"] = "Ctrl+Shift+Tab";
             Resources["ShortcutReopenTab"] = modifier + (OperatingSystem.IsMacOS() ? "⇧T" : "Shift+T");
+            KeyModifiers primary = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+            Resources["OpenFileGesture"] = new KeyGesture(Key.O, primary);
+            Resources["ToggleWorkspaceGesture"] = new KeyGesture(Key.B, primary);
+            Resources["FindDocumentGesture"] = new KeyGesture(Key.F, primary);
         }
 
         public override void OnFrameworkInitializationCompleted()

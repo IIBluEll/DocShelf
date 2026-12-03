@@ -24,7 +24,10 @@ namespace DocShelf.Desktop
         public double ContentHeight => (Landscape ? PaperWidth : PaperHeight) - MarginTop - MarginBottom;
     }
 
-    internal sealed record DocumentExportRequest(string Destination, PdfExportOptions? Pdf, bool KeepCodeHighlight, bool Overwrite);
+    internal enum HTML_EXPORT_THEME { CURRENT_DOCUMENT, LIGHT, DARK }
+
+    internal sealed record DocumentExportRequest(string Destination, PdfExportOptions? Pdf, HTML_EXPORT_THEME HtmlTheme,
+        bool KeepCodeHighlight, bool Overwrite);
 
     public partial class DocumentExportWindow : Window
     {
@@ -55,9 +58,12 @@ namespace DocShelf.Desktop
         private void OnFormatChangedActioned(object sender, RoutedEventArgs eventArgs)
         {
             _pdfOptionsPanel.IsVisible = IsPdf;
+            _htmlThemePanel.IsVisible = _htmlFormatBtn.IsChecked == true;
             _fileNameInput.Text = ApplyFileExtension(_fileNameInput.Text ?? string.Empty, keepHtm: false);
             _validationTxt.IsVisible = false;
         }
+
+        private void OnCancelActioned(object sender, RoutedEventArgs eventArgs) => Close(false);
 
         private async void OnBrowseFolderActioned(object sender, RoutedEventArgs eventArgs)
         {
@@ -123,7 +129,13 @@ namespace DocShelf.Desktop
                 return;
             }
 
-            Request = new DocumentExportRequest(destination, pdf, _highlightCheck.IsChecked == true, overwrite);
+            HTML_EXPORT_THEME htmlTheme = _htmlThemeDrop.SelectedIndex switch
+            {
+                1 => HTML_EXPORT_THEME.LIGHT,
+                2 => HTML_EXPORT_THEME.DARK,
+                _ => HTML_EXPORT_THEME.CURRENT_DOCUMENT
+            };
+            Request = new DocumentExportRequest(destination, pdf, htmlTheme, _highlightCheck.IsChecked == true, overwrite);
             Close(true);
         }
 
@@ -134,6 +146,7 @@ namespace DocShelf.Desktop
                 Title = AppText.Get("UiOverwriteTitle"),
                 SizeToContent = SizeToContent.WidthAndHeight,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                RequestedThemeVariant = ActualThemeVariant,
                 ShowInTaskbar = false,
                 CanResize = false
             };

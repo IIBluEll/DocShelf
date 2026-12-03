@@ -95,8 +95,12 @@ namespace DocShelf.Desktop
                     _standaloneDocumentsDirty = true;
                 }
 
-                DocumentLibraryEntry[] merged = STANDALONE_DOCUMENTS.Concat(stored)
-                    .OrderByDescending(entry => entry.LastOpenedAt).DistinctBy(entry => entry.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+                DocumentLibraryEntry[] storedEntries = stored.DistinctBy(entry => entry.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+                var storedPaths = storedEntries.Select(entry => entry.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var openedEntries = STANDALONE_DOCUMENTS.ToDictionary(entry => entry.Path, StringComparer.OrdinalIgnoreCase);
+                DocumentLibraryEntry[] merged = STANDALONE_DOCUMENTS.Where(entry => !storedPaths.Contains(entry.Path))
+                    .Concat(storedEntries.Select(entry => openedEntries.TryGetValue(entry.Path, out DocumentLibraryEntry? opened)
+                        && opened.LastOpenedAt > entry.LastOpenedAt ? opened : entry)).ToArray();
                 STANDALONE_DOCUMENTS.Clear();
                 foreach (DocumentLibraryEntry entry in merged)
                 {
@@ -143,13 +147,13 @@ namespace DocShelf.Desktop
             }
             _recentDocumentsDirty = true;
 
-            DocumentLibraryEntry? standalone = FindLibraryEntry(STANDALONE_DOCUMENTS, tab.Path);
-            if (standalone is not null || GetWorkspaceFor(tab.Path) is null)
+            if (FindLibraryEntry(STANDALONE_DOCUMENTS, tab.Path) is { } standalone)
             {
-                if (standalone is not null)
-                {
-                    STANDALONE_DOCUMENTS.Remove(standalone);
-                }
+                STANDALONE_DOCUMENTS[STANDALONE_DOCUMENTS.IndexOf(standalone)] = entry;
+                _standaloneDocumentsDirty = true;
+            }
+            else if (GetWorkspaceFor(tab.Path) is null)
+            {
                 STANDALONE_DOCUMENTS.Insert(0, entry);
                 _standaloneDocumentsDirty = true;
             }

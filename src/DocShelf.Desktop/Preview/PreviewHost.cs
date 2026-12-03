@@ -24,7 +24,7 @@ namespace DocShelf.Desktop
         public event Action<string>? ShortcutPressed;
         public event Action<PreviewPage>? Ready;
         public event Action<PreviewPage>? Failed;
-        public event Action<PreviewPage, ReadingPosition>? PositionChanged;
+        public event Action<PreviewPage, ReadingPosition, double>? PositionChanged;
         public event Action<PreviewPage, PreviewLink>? LinkActivated;
         public event Action<PreviewPage, string>? CodeCopyRequested;
 
@@ -375,7 +375,9 @@ namespace DocShelf.Desktop
                     case "position" when root.TryGetProperty("position", out JsonElement position):
                         if (position.Deserialize<ReadingPosition>() is { } readingPosition)
                         {
-                            PositionChanged?.Invoke(page, readingPosition);
+                            double pixelRatio = root.TryGetProperty("pixelRatio", out JsonElement ratio)
+                                && ratio.ValueKind == JsonValueKind.Number && ratio.TryGetDouble(out double value) ? value : 0;
+                            PositionChanged?.Invoke(page, readingPosition, pixelRatio);
                         }
                         break;
                     case "link" when root.TryGetProperty("index", out JsonElement linkIndex) && linkIndex.ValueKind == JsonValueKind.Number:

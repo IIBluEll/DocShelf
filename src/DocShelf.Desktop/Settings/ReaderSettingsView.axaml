@@ -6,7 +6,8 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <DockPanel Grid.Row="0" Margin="4,0,0,13">
-            <TextBlock DockPanel.Dock="Left" Text="⚙"  FontSize="25" Foreground="{DynamicResource ReaderAccent}" Margin="0,0,11,0" VerticalAlignment="Center" />
+            <Path DockPanel.Dock="Left" Data="{StaticResource ReaderIconSettings}" Classes="ReaderIcon"
+                  Width="25" Height="25" Stroke="{DynamicResource ReaderAccent}" Margin="0,0,11,0" />
             <TextBlock Text="{DynamicResource UiSettings}" FontSize="26" FontWeight="Bold" VerticalAlignment="Center" />
         </DockPanel>
         <DockPanel Grid.Row="2" Margin="0,10,0,0">
@@ -18,7 +19,29 @@
             <TextBlock x:Name="_saveErrorTxt" Foreground="{DynamicResource ReaderError}" Margin="9,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsVisible="false" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}" />
         </DockPanel>
         <TabControl x:Name="_categoryTabs" Grid.Row="1" TabStripPlacement="Left" SelectedIndex="1" AutomationProperties.Name="{DynamicResource UiSettingsCategories}" SelectionChanged="OnCategoryChangedActioned">
-            <TabItem Header="{DynamicResource UiGeneral}" Tag="⚙" Classes="SettingsCategory">
+            <TabControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Vertical" />
+                </ItemsPanelTemplate>
+            </TabControl.ItemsPanel>
+            <TabControl.Template>
+                <ControlTemplate>
+                    <Border Background="{DynamicResource ReaderSurface}" BorderBrush="{DynamicResource ReaderBorder}"
+                            BorderThickness="1" CornerRadius="9">
+                        <Grid ColumnDefinitions="148,*">
+                            <Border Background="{DynamicResource ReaderSidebar}" BorderBrush="{DynamicResource ReaderBorder}"
+                                    BorderThickness="0,0,1,0" CornerRadius="8,0,0,8">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                    <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" Margin="8,9" />
+                                </ScrollViewer>
+                            </Border>
+                            <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Column="1" Padding="16,13"
+                                              Content="{TemplateBinding SelectedContent}" ContentTemplate="{TemplateBinding SelectedContentTemplate}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </TabControl.Template>
+            <TabItem Header="{DynamicResource UiGeneral}" Tag="{StaticResource ReaderIconSettings}" Classes="SettingsCategory">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock Text="{DynamicResource UiGeneral}" Classes="SettingTitle" />
@@ -26,7 +49,7 @@
                         <Border Classes="SettingSeparator" />
                         <DockPanel Classes="SettingRow">
                             <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiLanguage}" Classes="SettingLabel" />
-                            <ComboBox x:Name="_languageDrop" AutomationProperties.Name="{DynamicResource UiLanguage}">
+                            <ComboBox Classes="ReaderComboBox SettingsFont" x:Name="_languageDrop" AutomationProperties.Name="{DynamicResource UiLanguage}">
                                 <ComboBoxItem Content="{DynamicResource UiWindowsDisplayLanguage}" />
                                 <ComboBoxItem Content="{DynamicResource UiKorean}" />
                                 <ComboBoxItem Content="{DynamicResource UiEnglish}" />
@@ -42,35 +65,35 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="{DynamicResource UiAppearance}" Tag="◐" Classes="SettingsCategory">
+            <TabItem Header="{DynamicResource UiAppearance}" Tag="{StaticResource ReaderIconDisplay}" Classes="SettingsCategory">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock Text="{DynamicResource UiAppearance}" Classes="SettingTitle" />
                         <TextBlock Text="{DynamicResource UiAppearanceDescription}" Margin="0,0,0,7" Classes="SettingDescription" />
                         <Border Classes="SettingSeparator" />
-                        <TextBlock Text="{DynamicResource UiTheme}" FontWeight="SemiBold" Margin="0,2,0,7" />
+                        <TextBlock Text="{DynamicResource UiTheme}" Foreground="{DynamicResource ReaderAccent}" FontWeight="SemiBold" Margin="0,2,0,7" />
                         <UniformGrid Columns="3" Margin="-3,0,-3,0">
                             <RadioButton x:Name="_lightThemeBtn" GroupName="ReaderThemeChoice" AutomationProperties.Name="{DynamicResource UiLight}" Classes="ThemeChoice">
                                 <StackPanel>
-                                    <TextBlock Text="·"  FontSize="17" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                    <Path Data="{StaticResource ReaderIconSun}" Classes="ReaderIcon" Width="17" Height="17" HorizontalAlignment="Center" Margin="0,0,0,6" />
                                     <TextBlock Text="{DynamicResource UiLight}" TextAlignment="Center" />
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="_darkThemeBtn" GroupName="ReaderThemeChoice" AutomationProperties.Name="{DynamicResource UiDark}" Classes="ThemeChoice">
                                 <StackPanel>
-                                    <TextBlock Text="·"  FontSize="17" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                    <Path Data="{StaticResource ReaderIconMoon}" Classes="ReaderIcon" Width="17" Height="17" HorizontalAlignment="Center" Margin="0,0,0,6" />
                                     <TextBlock Text="{DynamicResource UiDark}" TextAlignment="Center" />
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="_systemThemeBtn" GroupName="ReaderThemeChoice" AutomationProperties.Name="{DynamicResource UiFollowSystem}" Classes="ThemeChoice">
                                 <StackPanel>
-                                    <TextBlock Text="◐"  FontSize="17" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                    <Path Data="{StaticResource ReaderIconDisplay}" Classes="ReaderIcon" Width="17" Height="17" HorizontalAlignment="Center" Margin="0,0,0,6" />
                                     <TextBlock Text="{DynamicResource UiFollowSystem}" TextAlignment="Center" TextWrapping="Wrap" />
                                 </StackPanel>
                             </RadioButton>
                         </UniformGrid>
                         <Border Classes="SettingSeparator" />
-                        <TextBlock Text="{DynamicResource UiAccentColor}" FontWeight="SemiBold" Margin="0,2,0,4" />
+                        <TextBlock Text="{DynamicResource UiAccentColor}" Foreground="{DynamicResource ReaderAccent}" FontWeight="SemiBold" Margin="0,2,0,4" />
                         <TextBlock Text="{DynamicResource UiAccentColorHint}" Margin="0,0,0,7" Classes="SettingDescription" />
                         <WrapPanel>
                             <RadioButton x:Name="_purpleAccentBtn" GroupName="ReaderAccentChoice" Background="#755BE8" AutomationProperties.Name="{DynamicResource UiPurple}" Classes="AccentChoice" ToolTip.Tip="{DynamicResource UiPurple}" />
@@ -85,7 +108,7 @@
                         <Border Classes="SettingSeparator" />
                         <DockPanel Classes="SettingRow">
                             <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiBodyFont}" Classes="SettingLabel" />
-                            <ComboBox x:Name="_fontDrop" AutomationProperties.Name="{DynamicResource UiBodyFont}">
+                            <ComboBox Classes="ReaderComboBox SettingsFont" x:Name="_fontDrop" AutomationProperties.Name="{DynamicResource UiBodyFont}">
                                 <ComboBoxItem Content="{DynamicResource UiSystemFont}" />
                                 <ComboBoxItem Content="{DynamicResource UiSansSerif}" />
                                 <ComboBoxItem Content="{DynamicResource UiSerif}" />
@@ -94,16 +117,16 @@
                         <DockPanel Classes="SettingRow">
                             <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiFontSize}" Classes="SettingLabel" />
                             <TextBlock x:Name="_fontSizeTxt" DockPanel.Dock="Right" Classes="SettingValue" />
-                            <Slider x:Name="_fontSizeSlider" Minimum="12" Maximum="26" TickFrequency="1" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource UiBodyFontSize}" />
+                            <Slider Classes="ReaderSlider" IsSnapToTickEnabled="True" x:Name="_fontSizeSlider" Minimum="12" Maximum="26" TickFrequency="1" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource UiBodyFontSize}" />
                         </DockPanel>
                         <DockPanel Classes="SettingRow">
                             <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiContentWidth}" Classes="SettingLabel" />
                             <TextBlock x:Name="_contentWidthTxt" DockPanel.Dock="Right" Classes="SettingValue" />
-                            <Slider x:Name="_contentWidthSlider" Minimum="600" Maximum="1600" TickFrequency="20" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource UiBodyMaxWidth}" />
+                            <Slider Classes="ReaderSlider" IsSnapToTickEnabled="True" x:Name="_contentWidthSlider" Minimum="600" Maximum="1600" TickFrequency="20" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource UiBodyMaxWidth}" />
                         </DockPanel>
                         <DockPanel Classes="SettingRow">
                             <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiCodeFont}" Classes="SettingLabel" />
-                            <ComboBox x:Name="_codeFontDrop" AutomationProperties.Name="{DynamicResource UiCodeFont}">
+                            <ComboBox Classes="ReaderComboBox SettingsFont" x:Name="_codeFontDrop" AutomationProperties.Name="{DynamicResource UiCodeFont}">
                                 <ComboBoxItem Content="Consolas" />
                                 <ComboBoxItem Content="Cascadia Code" />
                             </ComboBox>
@@ -111,7 +134,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="{DynamicResource UiDocumentDisplay}" Tag="▤" Classes="SettingsCategory">
+            <TabItem Header="{DynamicResource UiDocumentDisplay}" Tag="{StaticResource ReaderIconFile}" Classes="SettingsCategory">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock Text="{DynamicResource UiDocumentDisplay}" Classes="SettingTitle" />
@@ -119,7 +142,7 @@
                         <Border Classes="SettingSeparator" />
                         <DockPanel Classes="SettingRow">
                             <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiDocumentStyle}" Classes="SettingLabel" />
-                            <ComboBox x:Name="_styleDrop" AutomationProperties.Name="{DynamicResource UiDocumentStyle}">
+                            <ComboBox Classes="ReaderComboBox SettingsFont" x:Name="_styleDrop" AutomationProperties.Name="{DynamicResource UiDocumentStyle}">
                                 <ComboBoxItem Content="Clean" />
                                 <ComboBoxItem Content="Developer" />
                                 <ComboBoxItem Content="Paper" />
@@ -128,11 +151,11 @@
                         <DockPanel Classes="SettingRow">
                             <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiLineHeight}" Classes="SettingLabel" />
                             <TextBlock x:Name="_lineHeightTxt" DockPanel.Dock="Right" Classes="SettingValue" />
-                            <Slider x:Name="_lineHeightSlider" Minimum="1.2" Maximum="2.2" TickFrequency="0.1" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource UiBodyLineHeight}" />
+                            <Slider Classes="ReaderSlider" IsSnapToTickEnabled="True" x:Name="_lineHeightSlider" Minimum="1.2" Maximum="2.2" TickFrequency="0.1" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource UiBodyLineHeight}" />
                         </DockPanel>
                         <DockPanel Classes="SettingRow">
                             <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiCodeTheme}" Classes="SettingLabel" />
-                            <ComboBox x:Name="_codeThemeDrop" AutomationProperties.Name="{DynamicResource UiCodeTheme}">
+                            <ComboBox Classes="ReaderComboBox SettingsFont" x:Name="_codeThemeDrop" AutomationProperties.Name="{DynamicResource UiCodeTheme}">
                                 <ComboBoxItem Content="{DynamicResource UiFollowDocument}" />
                                 <ComboBoxItem Content="{DynamicResource UiLight}" />
                                 <ComboBoxItem Content="{DynamicResource UiDark}" />
@@ -155,7 +178,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="{DynamicResource UiWorkspaces}" Tag="▱" Classes="SettingsCategory">
+            <TabItem Header="{DynamicResource UiWorkspaces}" Tag="{StaticResource ReaderIconFolder}" Classes="SettingsCategory">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock Text="{DynamicResource UiWorkspaces}" Classes="SettingTitle" />
@@ -181,7 +204,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="{DynamicResource UiShortcuts}" Tag="⌨" Classes="SettingsCategory">
+            <TabItem Header="{DynamicResource UiShortcuts}" Tag="{StaticResource ReaderIconKeyboard}" Classes="SettingsCategory">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock Text="{DynamicResource UiShortcuts}" Classes="SettingTitle" />
@@ -225,7 +248,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="{DynamicResource UiAbout}" Tag="ⓘ" Classes="SettingsCategory">
+            <TabItem Header="{DynamicResource UiAbout}" Tag="{StaticResource ReaderIconInfo}" Classes="SettingsCategory">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock Text="{DynamicResource UiAbout}" Classes="SettingTitle" />

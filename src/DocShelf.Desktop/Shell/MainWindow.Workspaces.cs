@@ -345,7 +345,7 @@ namespace DocShelf.Desktop
                 if (FindWorkspaceRoot(root) is { } existingItem)
                 {
                     existingItem.IsExpanded = true;
-                    existingItem.IsSelected = true;
+                    _workspaceTree.SelectedItem = existingItem;
                 }
                 return Task.CompletedTask;
             }

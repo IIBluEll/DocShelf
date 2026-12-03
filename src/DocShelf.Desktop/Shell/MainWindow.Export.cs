@@ -42,7 +42,14 @@ namespace DocShelf.Desktop
             try
             {
                 var dialog = new DocumentExportWindow(
-                    page.DocumentPath, _appearanceSettings.Style, PREVIEW.SupportsPdfPageNumbers(), _readerSettings.KeepExportCodeHighlight);
+                    page.DocumentPath, _appearanceSettings.Style, PREVIEW.SupportsPdfPageNumbers(), _readerSettings.KeepExportCodeHighlight)
+                {
+                    RequestedThemeVariant = ActualThemeVariant
+                };
+                if (Screens.ScreenFromWindow(this) is { } screen)
+                {
+                    dialog.MaxHeight = screen.WorkingArea.Height / screen.Scaling;
+                }
                 if (!await dialog.ShowDialog<bool>(this) || dialog.Request is not { } request || _isClosed)
                 {
                     return;
@@ -88,7 +95,9 @@ namespace DocShelf.Desktop
         private async Task<(int MissingImages, int FailedDiagrams)> ExportHtml_async(
             PreviewPage page, DocumentTab tab, DocumentExportRequest request, CancellationToken token)
         {
-            DocumentAppearance appearance = GetDocumentAppearance();
+            DocumentAppearance appearance = request.HtmlTheme == HTML_EXPORT_THEME.CURRENT_DOCUMENT
+                ? GetDocumentAppearance()
+                : DocumentAppearance.From(_appearanceSettings with { Style = DOCUMENT_STYLE.CLEAN }, request.HtmlTheme == HTML_EXPORT_THEME.DARK);
             HtmlExportBody body = await PREVIEW.PrepareHtmlExport_async(page, request.KeepCodeHighlight, token);
             EnsureDocumentExportPage(page, tab, token);
             int missingImages = await HtmlDocumentExporter.Save_async(

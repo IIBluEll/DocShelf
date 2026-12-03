@@ -10,10 +10,29 @@
         <SolidColorBrush x:Key="ReaderHover" Color="#EAF0F7" />
         <SolidColorBrush x:Key="ReaderSelected" Color="#DEE7F4" />
         <SolidColorBrush x:Key="ReaderAccent" Color="#245A99" />
+        <SolidColorBrush x:Key="ReaderAccentBorder" Color="#93AED5" />
         <SolidColorBrush x:Key="ReaderPrimary" Color="#303E52" />
         <SolidColorBrush x:Key="ReaderPrimaryHover" Color="#425675" />
         <SolidColorBrush x:Key="ReaderError" Color="#9B3328" />
         <SolidColorBrush x:Key="ReaderSuccess" Color="#11824A" />
+        <StreamGeometry x:Key="ReaderIconHome">M 1.5,7.5 L 8,2 L 14.5,7.5 M 3,7 V 14 H 6 V 10 H 10 V 14 H 13 V 7</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconFile">M 3,1 H 10 L 13,4 V 15 H 3 Z M 10,1 V 4 H 13</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconDocument">M 3,1.5 H 10 L 15,6.5 V 15.5 H 3 Z M 10,1.5 V 6.5 H 15 M 6,9.5 H 12 M 6,12.5 H 12</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconFolder">M 1.5,13.5 V 4 Q 1.5,3 2.5,3 H 6 L 7.7,5 H 15.5 Q 16.5,5 16.5,6 V 12.5 Q 16.5,13.5 15.5,13.5 Z</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconSearch">M 7,2 A 5,5 0 1 1 6.99,2 Z M 10.6,10.6 L 15,15</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconAdd">M 1,8 H 15 M 8,1 V 15</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconDownload">M 8,1 V 11 M 4,7 L 8,11 L 12,7 M 2,10 V 15 H 14 V 10</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconSettings">M 6.5,1 H 9.5 L 10,3.25 L 11.5,4 L 13.5,3.25 L 15,5.85 L 13.45,7.3 V 8.7 L 15,10.15 L 13.5,12.75 L 11.5,12 L 10,12.75 L 9.5,15 H 6.5 L 6,12.75 L 4.5,12 L 2.5,12.75 L 1,10.15 L 2.55,8.7 V 7.3 L 1,5.85 L 2.5,3.25 L 4.5,4 L 6,3.25 Z M 8,5.5 A 2.5,2.5 0 1 1 7.99,5.5 Z</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconHeart">M 8,14 C 7,13 1,9.5 1,5.8 C 1,2 6,1.5 8,5 C 10,1.5 15,2 15,5.8 C 15,9.5 9,13 8,14 Z</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconClock">M 8,1 A 7,7 0 1 1 7.99,1 Z M 8,4 V 8 H 11</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconChevronRight">M 5,2 L 11,8 L 5,14</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconChevronLeft">M 11,2 L 5,8 L 11,14</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconChevronDown">M 2,5 L 8,11 L 14,5</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconSun">M 8,4.5 A 3.5,3.5 0 1 1 7.99,4.5 Z M 8,0 V 2 M 8,14 V 16 M 0,8 H 2 M 14,8 H 16 M 2.3,2.3 L 3.7,3.7 M 12.3,12.3 L 13.7,13.7 M 2.3,13.7 L 3.7,12.3 M 12.3,3.7 L 13.7,2.3</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconMoon">M 8,1 A 7,7 0 1 1 1,13 C 7,13 10,7 8,1 Z</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconDisplay">M 1,2 H 15 V 12 H 1 Z M 8,12 V 15 M 5,15 H 11</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconKeyboard">M 1,3 H 15 V 13 H 1 Z M 3,6 H 5 M 7,6 H 9 M 11,6 H 13 M 3,9 H 5 M 7,9 H 9 M 11,9 H 13 M 5,11 H 11</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconInfo">M 8,1 A 7,7 0 1 1 7.99,1 Z M 8,4 V 5 M 8,7 V 12</StreamGeometry>
     </Styles.Resources>
     <Style Selector="Button">
         <Setter Property="Padding" Value="10,6" />
@@ -21,13 +40,6 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
-    </Style>
-    <Style Selector="Button:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource ReaderHover}" />
-    </Style>
-    <Style Selector="Button.ReaderPrimaryButton:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource ReaderPrimaryHover}" />
-        <Setter Property="Foreground" Value="White" />
     </Style>
     <Style Selector="TextBox">
         <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
@@ -38,15 +50,6 @@
         <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
         <Setter Property="Background" Value="{DynamicResource ReaderInput}" />
         <Setter Property="BorderBrush" Value="{DynamicResource ReaderBorder}" />
-    </Style>
-    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource ReaderSelected}" />
-    </Style>
-    <Style Selector="Button[Tag=Active] /template/ ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource ReaderSelected}" />
-    </Style>
-    <Style Selector="Button[Tag=DropReady] /template/ ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource ReaderSelected}" />
     </Style>
     <Style Selector="RadioButton.ExportFormatCard">
         <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
@@ -62,6 +65,7 @@
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.SettingTitle">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderAccent}" />
         <Setter Property="FontSize" Value="23" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Margin" Value="0,0,0,4" />
@@ -76,6 +80,7 @@
         <Setter Property="MinHeight" Value="24" />
     </Style>
     <Style Selector="TextBlock.SettingLabel">
+        <Setter Property="Foreground" Value="{DynamicResource ReaderAccent}" />
         <Setter Property="Width" Value="108" />
         <Setter Property="Margin" Value="0,0,8,0" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -95,13 +100,14 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.ShortcutKey">
+        <Setter Property="FontFamily" Value="Consolas, Menlo" />
         <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
         <Setter Property="Margin" Value="12,0,0,0" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TabItem.SettingsCategory">
         <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
-        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="Margin" Value="0,0.5" />
     </Style>
     <Style Selector="RadioButton.ThemeChoice">
         <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
@@ -112,21 +118,6 @@
         <Setter Property="Width" Value="32" />
         <Setter Property="Height" Value="32" />
         <Setter Property="Margin" Value="0,0,6,4" />
-        <Setter Property="Template">
-            <ControlTemplate>
-                <Border x:Name="AccentSwatch" Width="25" Height="25" CornerRadius="13"
-                        Background="{TemplateBinding Background}" BorderThickness="2" BorderBrush="Transparent" />
-            </ControlTemplate>
-        </Setter>
-    </Style>
-    <Style Selector="RadioButton.AccentChoice:checked /template/ Border#AccentSwatch">
-        <Setter Property="BorderBrush" Value="{DynamicResource ReaderText}" />
-    </Style>
-    <Style Selector="RadioButton.AccentChoice:pointerover /template/ Border#AccentSwatch">
-        <Setter Property="Opacity" Value="0.8" />
-    </Style>
-    <Style Selector="RadioButton.AccentChoice:focus-visible /template/ Border#AccentSwatch">
-        <Setter Property="BorderBrush" Value="{DynamicResource ReaderAccent}" />
     </Style>
     <Style Selector="Button.ReaderPrimaryButton">
         <Setter Property="Background" Value="{DynamicResource ReaderPrimary}" />
@@ -136,13 +127,16 @@
     <Style Selector="Button.ReaderOutlineButton">
         <Setter Property="BorderBrush" Value="{DynamicResource ReaderBorder}" />
     </Style>
-    <Style Selector="RadioButton.ReaderNavigation">
-        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
-        <Setter Property="Padding" Value="10,7" />
-    </Style>
-    <Style Selector="TextBlock.ShellIcon">
-        <Setter Property="FontSize" Value="15" />
+    <Style Selector="Path.ReaderIcon">
+        <Setter Property="Stroke" Value="{DynamicResource ReaderText}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeLineCap" Value="Round" />
+        <Setter Property="StrokeJoin" Value="Round" />
+        <Setter Property="Stretch" Value="Uniform" />
+        <Setter Property="Width" Value="15" />
+        <Setter Property="Height" Value="15" />
         <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
     <Style Selector="TextBlock.ShellShortcut">
         <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
@@ -185,28 +179,6 @@
         <Setter Property="Padding" Value="4" />
         <Setter Property="MinWidth" Value="152" />
     </Style>
-    <Style Selector="TreeViewItem.ShellTreeRow">
-        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
-        <Setter Property="FontSize" Value="13" />
-    </Style>
-    <Style Selector="PathIcon.SidebarDocumentIcon">
-        <Setter Property="Data" Value="M 3,1.5 H 10 L 15,6.5 V 15.5 H 3 Z M 10,1.5 V 6.5 H 15 M 6,9.5 H 12 M 6,12.5 H 12" />
-        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
-        <Setter Property="Width" Value="18" />
-        <Setter Property="Height" Value="16" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="PathIcon.WorkspaceEntryIcon">
-        <Setter Property="Data" Value="M 3,1.5 H 10 L 15,6.5 V 15.5 H 3 Z M 10,1.5 V 6.5 H 15 M 6,9.5 H 12 M 6,12.5 H 12" />
-        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
-        <Setter Property="Width" Value="18" />
-        <Setter Property="Height" Value="16" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="TreeViewItem.WorkspaceTreeRow">
-        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
-        <Setter Property="FontSize" Value="13" />
-    </Style>
     <Style Selector="Button.HomeCard">
         <Setter Property="MinHeight" Value="125" />
         <Setter Property="Margin" Value="5" />
@@ -223,8 +195,10 @@
         <Setter Property="Background" Value="{DynamicResource ReaderSelected}" />
         <Setter Property="BorderBrush" Value="{DynamicResource ReaderAccentBorder}" />
     </Style>
-    <Style Selector="TextBlock.HomeCardIcon">
-        <Setter Property="FontSize" Value="26" />
+    <Style Selector="Path.HomeCardIcon">
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="StrokeThickness" Value="1.45" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,0,11" />
@@ -260,8 +234,9 @@
         <Setter Property="Padding" Value="10,7" />
         <Setter Property="Margin" Value="0,1" />
     </Style>
-    <Style Selector="TextBlock.HomeRowIcon">
-        <Setter Property="FontSize" Value="21" />
+    <Style Selector="Path.HomeRowIcon">
+        <Setter Property="Width" Value="21" />
+        <Setter Property="Height" Value="21" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,11,0" />
     </Style>
@@ -275,21 +250,6 @@
         <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
         <Setter Property="Margin" Value="0,2,0,0" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-    </Style>
-    <Style Selector="ListBoxItem.ReaderTab">
-        <Setter Property="ToolTip.Tip" Value="{Binding Path}" />
-        <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
-    </Style>
-    <Style Selector="TreeViewItem.ReaderOutlineRow">
-        <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
-        <Setter Property="FontSize" Value="13" />
-    </Style>
-    <Style Selector="RepeatButton.SidebarScrollPageButton">
-        <Setter Property="Focusable" Value="False" />
-    </Style>
-    <Style Selector="ScrollBar.SidebarScrollBar">
-        <Setter Property="Width" Value="10" />
-        <Setter Property="MinWidth" Value="0" />
     </Style>
     <Style Selector="RadioButton.ReaderModeButton">
         <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
