@@ -1,22 +1,22 @@
 <Window x:Class="DocShelf.Desktop.WorkspaceExclusionsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Workspace 제외 폴더" Width="420" Height="360" MinWidth="360" MinHeight="310"
+        Title="{DynamicResource UiExcludedFoldersTitle}" Width="420" Height="360" MinWidth="360" MinHeight="310"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource ReaderSurface}" Foreground="{DynamicResource ReaderText}">
     <DockPanel Margin="16">
         <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap"
-                   Text="제외할 폴더 이름을 한 줄에 하나씩 입력하세요. 모든 Workspace의 탐색과 검색에 적용됩니다." />
+                   Text="{DynamicResource UiExcludedFoldersDescription}" />
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="취소" IsCancel="True" MinWidth="64" Margin="0,0,8,0" />
-                <Button Content="적용" IsDefault="True" MinWidth="64" Click="OnApplyActioned" />
+                <Button Content="{DynamicResource UiCancel}" IsCancel="True" MinWidth="64" Margin="0,0,8,0" />
+                <Button Content="{DynamicResource UiApply}" IsDefault="True" MinWidth="64" Click="OnApplyActioned" />
             </StackPanel>
-            <Button Content="기본값 복원" HorizontalAlignment="Left" Padding="8,4" Click="OnRestoreDefaultsActioned" />
+            <Button Content="{DynamicResource UiRestoreDefaults}" HorizontalAlignment="Left" Padding="8,4" Click="OnRestoreDefaultsActioned" />
         </DockPanel>
         <TextBlock x:Name="_exclusionErrorTxt" DockPanel.Dock="Bottom" Margin="0,6,0,0"
                    Foreground="{DynamicResource ReaderError}" TextWrapping="Wrap" />
         <TextBox x:Name="_excludedFoldersInput" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
-                 AutomationProperties.Name="제외할 폴더 이름 목록" />
+                 AutomationProperties.Name="{DynamicResource UiExcludedFoldersList}" />
     </DockPanel>
 </Window>

@@ -13,7 +13,7 @@ namespace DocShelf.Desktop
         public string Name => System.IO.Path.GetFileName(Path);
 
         [JsonIgnore]
-        public string Details => $"{Path}\n마지막 열람 {LastOpenedAt.ToLocalTime():g}";
+        public string Details => AppText.Format("UiLastOpened", Path, LastOpenedAt.ToLocalTime());
     }
 
     internal sealed class DocumentLibraryStore
@@ -25,8 +25,9 @@ namespace DocShelf.Desktop
             STORE_PATH = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DocShelf", fileName);
         }
 
-        public DocumentLibraryEntry[] Load()
+        public DocumentLibraryEntry[] Load(out bool exists)
         {
+            exists = true;
             DocumentLibraryEntry?[] entries;
             try
             {
@@ -35,6 +36,7 @@ namespace DocShelf.Desktop
             }
             catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
             {
+                exists = false;
                 return Array.Empty<DocumentLibraryEntry>();
             }
 
@@ -42,7 +44,7 @@ namespace DocShelf.Desktop
             var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (DocumentLibraryEntry? entry in entries)
             {
-                if (entry?.Path is not { } path || !Path.IsPathFullyQualified(path) || !LocalDocumentPaths.IsMarkdown(path))
+                if (entry?.Path is not { } path || !Path.IsPathFullyQualified(path) || !LocalDocumentPaths.IsSupportedDocument(path))
                 {
                     continue;
                 }

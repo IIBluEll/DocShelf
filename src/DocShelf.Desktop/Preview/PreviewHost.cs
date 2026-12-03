@@ -90,7 +90,7 @@ namespace DocShelf.Desktop
             preview.NavigationCompleted += OnNavigationCompletedActioned;
             preview.WebMessageReceived += OnMessageReceivedActioned;
             preview.ProcessFailed += (_, _) => _pendingExport?.Completion.TrySetException(
-                new InvalidOperationException("문서 미리보기가 종료되어 내보내기를 완료할 수 없습니다."));
+                new InvalidOperationException(AppText.Get("UiPreviewClosedDuringExport")));
         }
 
         public void Show(PreviewPage page)
@@ -234,10 +234,10 @@ namespace DocShelf.Desktop
             }
         }
 
-        public async Task<HtmlExportBody> PrepareHtmlExport_async(PreviewPage page, bool includeContents, CancellationToken token)
+        public async Task<HtmlExportBody> PrepareHtmlExport_async(PreviewPage page, bool keepCodeHighlight, CancellationToken token)
         {
             string id = Guid.NewGuid().ToString("N");
-            ExportRenderResult result = await PrepareExport_async(id, page, includeContents, null, token);
+            ExportRenderResult result = await PrepareExport_async(id, page, keepCodeHighlight, null, token);
             return new HtmlExportBody(id, result.Html!, result.FailedDiagrams);
         }
 
@@ -248,7 +248,7 @@ namespace DocShelf.Desktop
         }
 
         public async Task<(int MissingImages, int FailedDiagrams)> PrintPdf_async(PreviewPage page, PdfExportOptions options,
-            DocumentAppearance appearance, string outputPath, CancellationToken token)
+            DocumentAppearance appearance, string outputPath, bool keepCodeHighlight, CancellationToken token)
         {
             EnsureExportPage(page, token);
             const double MILLIMETERS_PER_INCH = 25.4;
@@ -276,13 +276,13 @@ namespace DocShelf.Desktop
             string id = Guid.NewGuid().ToString("N");
             try
             {
-                ExportRenderResult result = await PrepareExport_async(id, page, options.IncludeContents, layout, token);
+                ExportRenderResult result = await PrepareExport_async(id, page, keepCodeHighlight, layout, token);
                 EnsureExportPage(page, token);
                 bool printed = await preview.PrintToPdfAsync(outputPath, settings);
                 EnsureExportPage(page, token);
                 if (!printed)
                 {
-                    throw new IOException("WebView2에서 PDF 파일을 생성하지 못했습니다.");
+                    throw new IOException(AppText.Get("UiPdfGenerationFailed"));
                 }
 
                 return (result.MissingImages, result.FailedDiagrams);
@@ -313,13 +313,13 @@ namespace DocShelf.Desktop
             }
         }
 
-        private async Task<ExportRenderResult> PrepareExport_async(string id, PreviewPage page, bool includeContents,
+        private async Task<ExportRenderResult> PrepareExport_async(string id, PreviewPage page, bool keepCodeHighlight,
             PrintLayout? printLayout, CancellationToken token)
         {
             EnsureExportPage(page, token);
             if (_pendingExport is not null)
             {
-                throw new InvalidOperationException("현재 문서를 내보낼 준비가 되지 않았습니다.");
+                throw new InvalidOperationException(AppText.Get("UiDocumentNotReadyToExport"));
             }
 
             var request = new PendingExport(id, printLayout is not null,
@@ -332,7 +332,7 @@ namespace DocShelf.Desktop
                     request.Id,
                     PagePrefix = page.Prefix,
                     Body = page.RenderedBody,
-                    IncludeContents = includeContents,
+                    KeepCodeHighlight = keepCodeHighlight,
                     ExternalLinks = page.Links.Select(link => link.IsExternal ? link.Target : null).ToArray(),
                     PrintLayout = printLayout
                 });
@@ -340,7 +340,7 @@ namespace DocShelf.Desktop
                 EnsureExportPage(page, token);
                 if (started != "true")
                 {
-                    throw new InvalidOperationException("문서 내보내기를 시작할 수 없습니다.");
+                    throw new InvalidOperationException(AppText.Get("UiStartExportFailed"));
                 }
 
                 return await request.Completion.Task.WaitAsync(token);
@@ -372,7 +372,7 @@ namespace DocShelf.Desktop
 
             string? error = message.TryGetProperty("error", out JsonElement detail) && detail.ValueKind == JsonValueKind.String
                 ? detail.GetString() : null;
-            request.Completion.TrySetException(new InvalidOperationException(error ?? "내보낼 문서 본문을 만들 수 없습니다."));
+            request.Completion.TrySetException(new InvalidOperationException(error ?? AppText.Get("UiCreateExportBodyFailed")));
         }
 
         private static bool TryGetIndex(string path, string prefix, int count, out int index)

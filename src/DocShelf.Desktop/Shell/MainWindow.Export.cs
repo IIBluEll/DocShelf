@@ -5,7 +5,6 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
-using Microsoft.Win32;
 
 namespace DocShelf.Desktop
 {
@@ -15,104 +14,15 @@ namespace DocShelf.Desktop
 
         private void UpdateExportControls()
         {
-            bool enabled = _readyPage is not null && _documentExportCancellation is null;
-            _exportHtmlMenuItem.IsEnabled = enabled;
-            _exportHtmlBtn.IsEnabled = enabled;
-            _exportPdfMenuItem.IsEnabled = enabled;
-            _exportPdfBtn.IsEnabled = enabled;
+            bool enabled = !IsSettingsOrSupportOpen && _readyPage is not null && _documentExportCancellation is null;
+            _exportBtn.IsEnabled = enabled;
+            _exportMenuItem.IsEnabled = enabled;
         }
 
-        private async void OnExportHtmlWithContentsActioned(object sender, RoutedEventArgs eventArgs)
+        private async void OnExportDocumentActioned(object sender, RoutedEventArgs eventArgs)
         {
-            await ExportHtml_async(includeContents: true);
-        }
-
-        private async void OnExportHtmlBodyActioned(object sender, RoutedEventArgs eventArgs)
-        {
-            await ExportHtml_async(includeContents: false);
-        }
-
-        private async Task ExportHtml_async(bool includeContents)
-        {
-            if (_isClosed || _documentExportCancellation is not null || _readyPage is not { } page || _activeDocumentTab is not { } tab)
-            {
-                return;
-            }
-
-            var picker = new SaveFileDialog
-            {
-                Title = "HTML 내보내기",
-                Filter = "HTML 문서 (*.html;*.htm)|*.html;*.htm",
-                DefaultExt = ".html",
-                AddExtension = true,
-                OverwritePrompt = true,
-                CheckPathExists = true,
-                FileName = Path.GetFileNameWithoutExtension(page.DocumentPath) + ".html"
-            };
-            if (picker.ShowDialog(this) != true || _isClosed)
-            {
-                return;
-            }
-            if (_readyPage != page)
-            {
-                _documentStatusTxt.Text = "문서가 갱신되었습니다. HTML 내보내기를 다시 실행하세요.";
-                return;
-            }
-
-            string destination = picker.FileName;
-            if (!Path.GetExtension(destination).Equals(".html", StringComparison.OrdinalIgnoreCase)
-                && !Path.GetExtension(destination).Equals(".htm", StringComparison.OrdinalIgnoreCase))
-            {
-                _documentStatusTxt.Text = "파일 확장자를 .html 또는 .htm으로 지정하세요.";
-                return;
-            }
-
-            string currentRoot = GetPreviewRoot(tab);
-            string allowedRoot = LocalDocumentPaths.IsWithin(page.AllowedRoot, currentRoot) ? currentRoot : page.AllowedRoot;
-            DocumentAppearance appearance = GetDocumentAppearance();
-            bool overwrite = File.Exists(destination);
-            using var export = new CancellationTokenSource();
-            _documentExportCancellation = export;
-            UpdateExportControls();
-            _documentStatusTxt.Text = "HTML을 만드는 중…";
-
-            try
-            {
-                HtmlExportBody body = await PREVIEW.PrepareHtmlExport_async(page, includeContents, export.Token);
-                int missingImages = await HtmlDocumentExporter.Save_async(destination, page, allowedRoot, appearance, body, overwrite, export.Token);
-                if (!_isClosed)
-                {
-                    string notices = GetExportNotices(missingImages, body.FailedDiagrams);
-                    _documentStatusTxt.Text = $"HTML을 저장했습니다. {destination}{notices}";
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                if (!_isClosed)
-                {
-                    _documentStatusTxt.Text = "문서가 전환되거나 갱신되어 HTML 내보내기를 중단했습니다.";
-                }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or COMException)
-            {
-                if (!_isClosed)
-                {
-                    _documentStatusTxt.Text = $"HTML을 내보낼 수 없습니다. {exception.Message}";
-                }
-            }
-            finally
-            {
-                _documentExportCancellation = null;
-                if (!_isClosed)
-                {
-                    UpdateExportControls();
-                }
-            }
-        }
-
-        private async void OnExportPdfActioned(object sender, RoutedEventArgs eventArgs)
-        {
-            if (_isClosed || _documentExportCancellation is not null || _readyPage is not { } page || _activeDocumentTab is not { } tab)
+            if (_isClosed || IsSettingsOrSupportOpen || _documentExportCancellation is not null
+                || _readyPage is not { } page || _activeDocumentTab is not { } tab)
             {
                 return;
             }
@@ -120,80 +30,48 @@ namespace DocShelf.Desktop
             using var export = new CancellationTokenSource();
             _documentExportCancellation = export;
             UpdateExportControls();
-            string? temporaryPath = null;
+            string format = AppText.Get("UiDocument");
             try
             {
-                var dialog = new PdfExportWindow(_appearanceSettings.Style, PREVIEW.SupportsPdfPageNumbers()) { Owner = this };
-                if (dialog.ShowDialog() != true || dialog.Options is not { } options || _isClosed)
+                var dialog = new DocumentExportWindow(
+                    page.DocumentPath, _appearanceSettings.Style, PREVIEW.SupportsPdfPageNumbers(), _readerSettings.KeepExportCodeHighlight)
                 {
-                    return;
-                }
-                EnsurePdfExportPage(page, tab, export.Token);
-
-                var picker = new SaveFileDialog
-                {
-                    Title = "PDF 저장",
-                    Filter = "PDF 문서 (*.pdf)|*.pdf",
-                    DefaultExt = ".pdf",
-                    AddExtension = true,
-                    OverwritePrompt = true,
-                    CheckPathExists = true,
-                    FileName = Path.GetFileNameWithoutExtension(page.DocumentPath) + ".pdf"
+                    Owner = this
                 };
-                if (picker.ShowDialog(this) != true || _isClosed)
+                if (dialog.ShowDialog() != true || dialog.Request is not { } request || _isClosed)
                 {
                     return;
                 }
-                EnsurePdfExportPage(page, tab, export.Token);
 
-                string destination = picker.FileName;
-                if (!Path.GetExtension(destination).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+                format = request.Pdf is null ? "HTML" : "PDF";
+                EnsureDocumentExportPage(page, tab, export.Token);
+                SetDocumentStatus(AppText.Format("UiCreatingExport", format));
+                var (missingImages, failedDiagrams) = request.Pdf is { } pdf
+                    ? await ExportPdf_async(page, tab, request, pdf, export.Token)
+                    : await ExportHtml_async(page, tab, request, export.Token);
+                if (!_isClosed)
                 {
-                    _documentStatusTxt.Text = "파일 확장자를 .pdf로 지정하세요.";
-                    return;
+                    string notices = GetExportNotices(missingImages, failedDiagrams);
+                    SetDocumentStatus(AppText.Format("UiSavedExport", format, request.Destination, notices));
                 }
-
-                bool overwrite = File.Exists(destination);
-                temporaryPath = Path.Combine(Path.GetDirectoryName(destination)!, $".docshelf-{Guid.NewGuid():N}.pdf");
-                DocumentAppearance appearance = DocumentAppearance.From(_appearanceSettings with { Style = options.Style }, dark: false);
-                _documentStatusTxt.Text = "PDF를 만드는 중…";
-                var (missingImages, failedDiagrams) = await PREVIEW.PrintPdf_async(page, options, appearance, temporaryPath, export.Token);
-                EnsurePdfExportPage(page, tab, export.Token);
-                File.Move(temporaryPath, destination, overwrite);
-                temporaryPath = null;
-                _documentStatusTxt.Text = $"PDF를 저장했습니다. {destination}{GetExportNotices(missingImages, failedDiagrams)}";
             }
             catch (OperationCanceledException)
             {
                 if (!_isClosed)
                 {
-                    _documentStatusTxt.Text = "문서 또는 Workspace가 변경되어 PDF 내보내기를 중단했습니다. 문서를 새로고침한 뒤 다시 시도하세요.";
+                    SetDocumentStatus(AppText.Get("UiExportCanceledByChange"));
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException
-                or COMException or ArgumentException)
+                or COMException or ArgumentException or NotSupportedException)
             {
                 if (!_isClosed)
                 {
-                    _documentStatusTxt.Text = $"PDF를 내보낼 수 없습니다. {exception.Message}";
+                    SetDocumentStatus(AppText.Format("UiExportFailed", format, exception.Message));
                 }
             }
             finally
             {
-                if (temporaryPath is not null)
-                {
-                    try
-                    {
-                        File.Delete(temporaryPath);
-                    }
-                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                    {
-                        if (!_isClosed)
-                        {
-                            _documentStatusTxt.Text += $" 임시 파일을 삭제할 수 없습니다. {temporaryPath}";
-                        }
-                    }
-                }
                 _documentExportCancellation = null;
                 if (!_isClosed)
                 {
@@ -202,7 +80,48 @@ namespace DocShelf.Desktop
             }
         }
 
-        private void EnsurePdfExportPage(PreviewPage page, DocumentTab tab, CancellationToken token)
+        private async Task<(int MissingImages, int FailedDiagrams)> ExportHtml_async(
+            PreviewPage page, DocumentTab tab, DocumentExportRequest request, CancellationToken token)
+        {
+            DocumentAppearance appearance = GetDocumentAppearance();
+            HtmlExportBody body = await PREVIEW.PrepareHtmlExport_async(page, request.KeepCodeHighlight, token);
+            EnsureDocumentExportPage(page, tab, token);
+            int missingImages = await HtmlDocumentExporter.Save_async(
+                request.Destination, page, page.AllowedRoot, appearance, body, request.Overwrite, token);
+            return (missingImages, body.FailedDiagrams);
+        }
+
+        private async Task<(int MissingImages, int FailedDiagrams)> ExportPdf_async(
+            PreviewPage page, DocumentTab tab, DocumentExportRequest request, PdfExportOptions options, CancellationToken token)
+        {
+            string folder = Path.GetDirectoryName(request.Destination)!;
+            string temporaryPath = Path.Combine(folder, $".docshelf-{Guid.NewGuid():N}.pdf");
+            try
+            {
+                DocumentAppearance appearance = DocumentAppearance.From(_appearanceSettings with { Style = options.Style }, dark: false);
+                if (request.KeepCodeHighlight)
+                {
+                    appearance = appearance with { CodePalette = GetDocumentAppearance().CodePalette };
+                }
+                var result = await PREVIEW.PrintPdf_async(page, options, appearance, temporaryPath, request.KeepCodeHighlight, token);
+                EnsureDocumentExportPage(page, tab, token);
+                File.Move(temporaryPath, request.Destination, request.Overwrite);
+                return result;
+            }
+            finally
+            {
+                try
+                {
+                    File.Delete(temporaryPath);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    System.Diagnostics.Trace.TraceWarning(AppText.Get("UiDeleteTemporaryPdfLog"), exception.Message);
+                }
+            }
+        }
+
+        private void EnsureDocumentExportPage(PreviewPage page, DocumentTab tab, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             if (_isClosed || _readyPage != page || _activeDocumentTab != tab || !LocalDocumentPaths.IsWithin(GetPreviewRoot(tab), page.AllowedRoot))
@@ -216,11 +135,11 @@ namespace DocShelf.Desktop
             var notices = new List<string>(2);
             if (missingImages > 0)
             {
-                notices.Add($"읽을 수 없는 이미지 {missingImages}개");
+                notices.Add(AppText.Format("UiExportMissingImages", missingImages));
             }
             if (failedDiagrams > 0)
             {
-                notices.Add($"렌더링 실패로 원본을 포함한 Mermaid {failedDiagrams}개");
+                notices.Add(AppText.Format("UiExportFailedDiagrams", failedDiagrams));
             }
             return notices.Count > 0 ? $" ({string.Join(", ", notices)})" : string.Empty;
         }

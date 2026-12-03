@@ -8,8 +8,7 @@ namespace DocShelf.Desktop
     internal enum READING_MODE
     {
         READING,
-        SOURCE,
-        SPLIT
+        SOURCE
     }
 
     internal sealed class DocumentTab
@@ -50,7 +49,7 @@ namespace DocShelf.Desktop
                 return session with
                 {
                     Tabs = tabs.Where(tab => tab?.Path is { } path && Path.IsPathFullyQualified(path)
-                        && LocalDocumentPaths.IsMarkdown(path) && File.Exists(path)).ToArray()
+                        && LocalDocumentPaths.IsSupportedDocument(path) && File.Exists(path)).ToArray()
                 };
             }
             catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)

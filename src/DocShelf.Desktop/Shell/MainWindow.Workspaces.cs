@@ -20,7 +20,7 @@ namespace DocShelf.Desktop
         private readonly WorkspaceStore WORKSPACE_STORE = new(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DocShelf", "workspaces.json"));
 
-        private IReadOnlyList<string> _workspacePaths = Array.Empty<string>();
+        private IReadOnlyList<RegisteredWorkspace> _workspaces = Array.Empty<RegisteredWorkspace>();
         private IReadOnlySet<string> _workspaceExclusions = WorkspaceStore.DefaultExcludedDirectories.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         private bool _workspaceBusy;
@@ -63,19 +63,19 @@ namespace DocShelf.Desktop
 
             string query = _workspaceSearchInput.Text.Trim();
             bool searchContents = _searchDocumentContents.IsChecked == true;
-            if ( query.Length == 0 || _workspacePaths.Count == 0 )
+            if ( query.Length == 0 || _workspaces.Count == 0 )
             {
-                _workspaceSearchStatusTxt.Text = _workspacePaths.Count == 0
-                    ? "먼저 Workspace를 등록하세요."
-                    : "Workspace 검색어를 입력하세요.";
+                _workspaceSearchStatusTxt.Text = _workspaces.Count == 0
+                    ? AppText.Get("UiAddWorkspaceFirst")
+                    : AppText.Get("UiEnterWorkspaceQuery");
                 return;
             }
 
-            string[] roots = _workspacePaths.ToArray();
+            string[] roots = _workspaces.Select(workspace => workspace.Path).ToArray();
             IReadOnlySet<string> exclusions = _workspaceExclusions;
             using var search = new CancellationTokenSource();
             _workspaceSearchCancellation = search;
-            _workspaceSearchStatusTxt.Text = "검색 중…";
+            _workspaceSearchStatusTxt.Text = AppText.Get("UiSearching");
 
             try
             {
@@ -95,13 +95,13 @@ namespace DocShelf.Desktop
 
                 string status = result.Matches.Count switch
                 {
-                    0 => "일치하는 파일이 없습니다.",
-                    > WORKSPACE_SEARCH_LIMIT => $"최대 {WORKSPACE_SEARCH_LIMIT}개까지 표시합니다.",
-                    _ => $"{result.Matches.Count}개 파일"
+                    0 => AppText.Get("UiNoMatchingFiles"),
+                    > WORKSPACE_SEARCH_LIMIT => AppText.Format("UiSearchLimit", WORKSPACE_SEARCH_LIMIT),
+                    _ => AppText.Format("UiSearchResultCount", result.Matches.Count)
                 };
 
                 _workspaceSearchStatusTxt.Text = result.SkippedItem
-                    ? $"{status} 일부 폴더 또는 파일을 읽을 수 없었습니다."
+                    ? AppText.Format("UiSearchSkipped", status)
                     : status;
             }
             catch ( OperationCanceledException ) when ( search.IsCancellationRequested )
@@ -217,7 +217,7 @@ namespace DocShelf.Desktop
                     return;
                 }
 
-                _workspacePaths = await WORKSPACE_STORE.Load_async();
+                _workspaces = await WORKSPACE_STORE.Load_async();
                 if (_isClosed)
                 {
                     return;
@@ -230,7 +230,7 @@ namespace DocShelf.Desktop
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
             {
-                _documentStatusTxt.Text = $"Workspace 목록을 읽을 수 없습니다. {exception.Message}";
+                SetDocumentStatus(AppText.Format("UiLoadWorkspacesError", exception.Message));
             }
             finally
             {
@@ -252,7 +252,7 @@ namespace DocShelf.Desktop
             if (!_isClosed && _activeDocumentTab is null)
             {
                 await OpenStartupDocument_async();
-                if (!_isClosed && _activeDocumentTab is null && restoredTab is not null)
+                if (!_isClosed && !_homeRequested && !IsSettingsOrSupportOpen && _activeDocumentTab is null && restoredTab is not null)
                 {
                     await ActivateDocumentTab_async(restoredTab);
                 }
@@ -271,20 +271,20 @@ namespace DocShelf.Desktop
 
             if ( arguments.Length != 2 )
             {
-                _documentStatusTxt.Text = "Markdown 파일 경로를 한 개만 지정해 주세요.";
+                SetDocumentStatus(AppText.Get("UiOneDocumentPath"));
                 return;
             }
 
             string path = arguments[1];
-            if ( !LocalDocumentPaths.IsMarkdown(path) )
+            if ( !LocalDocumentPaths.IsSupportedDocument(path) )
             {
-                _documentStatusTxt.Text = "Markdown 파일(.md 또는 .markdown)을 지정해 주세요.";
+                SetDocumentStatus(AppText.Get("UiChooseSupportedDocument"));
                 return;
             }
 
             if ( !File.Exists(path) )
             {
-                _documentStatusTxt.Text = $"파일을 찾을 수 없거나 접근할 수 없습니다. {path}";
+                SetDocumentStatus(AppText.Format("UiFileUnavailable", path));
                 return;
             }
 
@@ -293,12 +293,17 @@ namespace DocShelf.Desktop
 
         private async void OnAddWorkspaceActioned(object sender, RoutedEventArgs eventArgs)
         {
+            await ChooseWorkspaceFolder_async();
+        }
+
+        private async Task ChooseWorkspaceFolder_async()
+        {
             if (_isClosed || _workspaceBusy)
             {
                 return;
             }
 
-            var picker = new OpenFolderDialog { Title = "Workspace 폴더 선택" };
+            var picker = new OpenFolderDialog { Title = AppText.Get("UiChooseWorkspaceFolder") };
             if (picker.ShowDialog(this) == true)
             {
                 await AddWorkspaceFolder_async(picker.FolderName);
@@ -313,7 +318,7 @@ namespace DocShelf.Desktop
             }
 
             string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-            if (_workspacePaths.Contains(root, StringComparer.OrdinalIgnoreCase))
+            if (FindRegisteredWorkspace(root) is not null)
             {
                 if (FindWorkspaceRoot(root) is { } existingItem)
                 {
@@ -323,18 +328,71 @@ namespace DocShelf.Desktop
                 return Task.CompletedTask;
             }
 
-            return SaveWorkspacePaths_async(_workspacePaths.Append(root).ToArray(), root);
+            return SaveWorkspaces_async(_workspaces.Append(new RegisteredWorkspace(root)).ToArray(), root);
+        }
+
+        private void OnWorkspaceContextMenuOpeningActioned(object sender, ContextMenuEventArgs eventArgs)
+        {
+            if (_workspaceBusy)
+            {
+                eventArgs.Handled = true;
+                return;
+            }
+
+            var element = eventArgs.OriginalSource as DependencyObject;
+            while (element is not null && element is not TreeViewItem && !ReferenceEquals(element, _workspaceTree))
+            {
+                element = GetHitParent(element);
+            }
+            if (element is TreeViewItem { Tag: WorkspaceEntry { IsRoot: true } entry, ContextMenu: { } menu })
+            {
+                menu.DataContext = entry;
+            }
+            else
+            {
+                eventArgs.Handled = true;
+            }
+        }
+
+        private async void OnRenameWorkspaceActioned(object sender, RoutedEventArgs eventArgs)
+        {
+            if (sender is MenuItem { CommandParameter: string path })
+            {
+                await RenameWorkspace_async(path);
+            }
+        }
+
+        private async Task RenameWorkspace_async(string path)
+        {
+            if (_isClosed || _workspaceBusy || FindRegisteredWorkspace(path) is not { } workspace)
+            {
+                return;
+            }
+
+            var dialog = new WorkspaceNameWindow(workspace) { Owner = this };
+            if (dialog.ShowDialog() != true || string.Equals(workspace.CustomName, dialog.CustomName, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            RegisteredWorkspace[] renamed = _workspaces.Select(entry => entry == workspace ? entry with { CustomName = dialog.CustomName } : entry).ToArray();
+            await SaveWorkspaces_async(renamed);
         }
 
         private async void OnRemoveWorkspaceActioned(object sender, RoutedEventArgs eventArgs)
         {
-            if (_workspaceTree.SelectedItem is TreeViewItem { Tag: WorkspaceEntry { IsRoot: true } entry })
+            if (sender is MenuItem { CommandParameter: string path })
             {
-                await SaveWorkspacePaths_async(_workspacePaths.Where(root => !string.Equals(root, entry.Path, StringComparison.OrdinalIgnoreCase)).ToArray());
+                await RemoveWorkspace_async(path);
             }
         }
 
-        private async Task SaveWorkspacePaths_async(IReadOnlyList<string> paths, string? expandPath = null)
+        private Task RemoveWorkspace_async(string path)
+        {
+            return SaveWorkspaces_async(_workspaces.Where(workspace => !string.Equals(workspace.Path, path, StringComparison.OrdinalIgnoreCase)).ToArray());
+        }
+
+        private async Task SaveWorkspaces_async(IReadOnlyList<RegisteredWorkspace> workspaces, string? expandPath = null)
         {
             if (_isClosed || _workspaceBusy)
             {
@@ -344,15 +402,24 @@ namespace DocShelf.Desktop
             SetWorkspaceBusy(true);
             try
             {
-                await WORKSPACE_STORE.Save_async(paths);
+                bool pathsChanged = !_workspaces.Select(workspace => workspace.Path)
+                    .SequenceEqual(workspaces.Select(workspace => workspace.Path), StringComparer.OrdinalIgnoreCase);
+                await WORKSPACE_STORE.Save_async(workspaces);
                 if (_isClosed)
                 {
                     return;
                 }
-                string? previousBoundary = CurrentDocumentPath is { } currentPath ? GetWorkspaceFor(currentPath) : null;
-                _workspacePaths = paths;
+
+                string? previousBoundary = pathsChanged && CurrentDocumentPath is { } currentPath ? GetWorkspaceFor(currentPath) : null;
+                _workspaces = workspaces;
+                RebuildWorkspaceTree(expandPath, refreshSnapshots: pathsChanged);
+                UpdateBreadcrumb();
+                if (!pathsChanged)
+                {
+                    return;
+                }
+
                 ResetWorkspaceSearchResults();
-                RebuildWorkspaceTree(expandPath);
                 if (CurrentDocumentPath is { } path && !string.Equals(previousBoundary, GetWorkspaceFor(path), StringComparison.OrdinalIgnoreCase))
                 {
                     await RefreshDocument_async();
@@ -360,7 +427,7 @@ namespace DocShelf.Desktop
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                _documentStatusTxt.Text = $"Workspace 목록을 저장할 수 없습니다. {exception.Message}";
+                SetDocumentStatus(AppText.Format("UiSaveWorkspacesError", exception.Message));
             }
             finally
             {
@@ -373,17 +440,14 @@ namespace DocShelf.Desktop
 
         private void OnRefreshWorkspaceActioned(object sender, RoutedEventArgs eventArgs)
         {
-            string? selectedRoot = _workspaceTree.SelectedItem is TreeViewItem { Tag: WorkspaceEntry entry }
-                ? GetWorkspaceFor(entry.Path) : null;
-            RebuildWorkspaceTree(selectedRoot);
-            RefreshVisibleWorkspaceFolders();
+            RefreshWorkspaceSnapshots(refreshExisting: true);
         }
 
         private async void OnWorkspaceSelectionChangedActioned(object sender, RoutedPropertyChangedEventArgs<object> eventArgs)
         {
-            UpdateWorkspaceButtons();
             if (!_syncingWorkspaceTree && eventArgs.NewValue is TreeViewItem { Tag: WorkspaceEntry { IsDirectory: false } entry }
-                && !string.Equals(entry.Path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase) && GetWorkspaceFor(entry.Path) is { } root)
+                && (IsSettingsOrSupportOpen || !string.Equals(entry.Path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase))
+                && GetWorkspaceFor(entry.Path) is { } root)
             {
                 await OpenDocument_async(entry.Path, root);
             }
@@ -391,8 +455,13 @@ namespace DocShelf.Desktop
 
         private string? GetWorkspaceFor(string path)
         {
-            return _workspacePaths.Where(root => LocalDocumentPaths.IsWithin(root, path))
+            return _workspaces.Select(workspace => workspace.Path).Where(root => LocalDocumentPaths.IsWithin(root, path))
                 .OrderByDescending(root => root.Length).FirstOrDefault();
+        }
+
+        private RegisteredWorkspace? FindRegisteredWorkspace(string path)
+        {
+            return _workspaces.FirstOrDefault(workspace => string.Equals(workspace.Path, path, StringComparison.OrdinalIgnoreCase));
         }
 
         private void SetWorkspaceBusy(bool busy)
@@ -403,11 +472,12 @@ namespace DocShelf.Desktop
 
         private void UpdateWorkspaceButtons()
         {
+            bool scanning = _workspaceScanCancellation is not null;
             _addWorkspaceBtn.IsEnabled = !_workspaceBusy;
-            _workspaceExclusionsBtn.IsEnabled = !_workspaceBusy;
-            _refreshWorkspaceBtn.IsEnabled = !_workspaceBusy && _workspacePaths.Count > 0;
-            _removeWorkspaceBtn.IsEnabled = !_workspaceBusy
-                && _workspaceTree.SelectedItem is TreeViewItem { Tag: WorkspaceEntry { IsRoot: true } };
+            _homeAddWorkspaceBtn.IsEnabled = !_workspaceBusy;
+            _refreshWorkspaceBtn.IsEnabled = !_workspaceBusy && !scanning && _workspaces.Count > 0;
+            _refreshWorkspaceBtn.Content = scanning ? "…" : "↻";
+            _settingsView?.SetWorkspaces(_workspaces, _workspaceBusy);
         }
 
         private async Task LoadWorkspaceExclusions_async()
@@ -418,11 +488,16 @@ namespace DocShelf.Desktop
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
             {
-                _documentStatusTxt.Text = "제외 폴더 설정을 읽을 수 없어 기본값을 적용했습니다.";
+                SetDocumentStatus(AppText.Get("UiExclusionsLoadError"));
             }
         }
 
         private async void OnEditWorkspaceExclusionsActioned(object sender, RoutedEventArgs eventArgs)
+        {
+            await EditWorkspaceExclusions_async();
+        }
+
+        private async Task EditWorkspaceExclusions_async()
         {
             if (_isClosed || _workspaceBusy)
             {
@@ -449,11 +524,11 @@ namespace DocShelf.Desktop
 
                 _workspaceExclusions = dialog.ExcludedDirectories.ToHashSet(StringComparer.OrdinalIgnoreCase);
                 ResetWorkspaceSearchResults();
-                RefreshVisibleWorkspaceFolders();
+                RefreshWorkspaceSnapshots(refreshExisting: true);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                _documentStatusTxt.Text = $"제외 폴더 설정을 저장할 수 없습니다. {exception.Message}";
+                SetDocumentStatus(AppText.Format("UiSaveExclusionsError", exception.Message));
             }
             finally
             {

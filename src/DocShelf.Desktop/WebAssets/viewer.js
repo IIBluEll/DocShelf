@@ -5,12 +5,12 @@
     const sourcePane = document.getElementById("source-pane");
     const headings = Array.from(readingPane.querySelectorAll(":is(h1, h2, h3, h4, h5, h6)[id]"));
     const sourceHeadings = Array.from(sourcePane.querySelectorAll("[data-source-anchor]"));
-    const showsReading = document.body.dataset.mode !== "source";
-    const showsSource = document.body.dataset.mode !== "reading";
+    const showsSource = document.body.dataset.mode === "source";
+    const showsReading = !showsSource;
     const headingThreshold = 24;
     const position = JSON.parse(document.body.dataset.position);
     const appearance = JSON.parse(document.body.dataset.appearance);
-    let sourceIsActive = showsSource && (!showsReading || position.SourceIsActive);
+    const ui = JSON.parse(document.body.dataset.uiText);
     let scrollFrame = 0;
     let ready = false;
     let documentExportId = null;
@@ -66,7 +66,7 @@
             SourceOffset: showsSource ? (sourceHeading ? -getSourceHeadingTop(sourceHeading) : 0) : position.SourceOffset,
             SourceScrollY: showsSource ? sourceScrollY : position.SourceScrollY,
             SourceScrollX: showsSource ? sourcePane.scrollLeft : position.SourceScrollX,
-            SourceIsActive: sourceIsActive
+            SourceIsActive: showsSource
         };
     }
 
@@ -165,14 +165,14 @@
             const source = block.textContent;
             try {
                 if (!window.mermaid) {
-                    throw new Error("Mermaid 라이브러리를 불러올 수 없습니다.");
+                    throw new Error(ui.MermaidUnavailable);
                 }
 
                 const diagramId = exportId ? `docshelf-export-${exportId}-${index}` : `docshelf-diagram-${index}`;
                 const { svg } = await window.mermaid.render(diagramId, source);
                 const image = block.ownerDocument.createElement("img");
                 image.className = "diagram";
-                image.alt = "Mermaid 다이어그램";
+                image.alt = ui.MermaidDiagram;
                 const svgDocument = new DOMParser().parseFromString(svg, "image/svg+xml");
                 const viewBox = svgDocument.documentElement.getAttribute("viewBox");
                 const width = viewBox ? Number(viewBox.trim().split(/\s+/)[2]) : 0;
@@ -198,7 +198,7 @@
                 failed++;
                 const notice = document.createElement("p");
                 notice.className = "diagram-error";
-                notice.textContent = "Mermaid 렌더링 오류 · " + (error?.message || "다이어그램을 표시할 수 없습니다.");
+                notice.textContent = ui.MermaidError + " · " + (error?.message || ui.DiagramUnavailable);
                 block.parentElement.before(notice);
             }
         }
@@ -226,6 +226,8 @@
         root.style.setProperty("--reader-size", `${settings.FontSize}px`);
         root.style.setProperty("--reader-leading", String(settings.LineHeight));
         root.style.setProperty("--reader-width", `${settings.ContentWidth}px`);
+        root.style.setProperty("--link", settings.LinkColor);
+        root.style.setProperty("--code-font", settings.CodeFontFamily);
     }
 
     function applyAppearance(settings) {
@@ -247,13 +249,14 @@
             toolbar.className = "code-toolbar";
             const language = document.createElement("span");
             const languageClass = Array.from(code.classList).find(name => name.startsWith("language-"));
-            language.textContent = languageClass ? languageClass.slice("language-".length) : "코드";
+            language.textContent = languageClass ? languageClass.slice("language-".length) : ui.Code;
             toolbar.append(language);
             if (allowCopy) {
                 const copy = document.createElement("button");
                 copy.type = "button";
                 copy.className = "code-copy";
-                copy.setAttribute("aria-label", "코드 복사");
+                copy.textContent = ui.Copy;
+                copy.setAttribute("aria-label", ui.CopyCode);
                 copy.disabled = source.length === 0;
                 copy.addEventListener("click", event => {
                     if (event.isTrusted) {
@@ -306,31 +309,6 @@
         }
     }
 
-    function addExportContents(body) {
-        const items = body.querySelectorAll(":is(h1, h2, h3, h4, h5, h6)[id]");
-        if (items.length === 0) {
-            return;
-        }
-
-        const contents = document.createElement("nav");
-        contents.className = "export-toc";
-        contents.setAttribute("aria-label", "문서 목차");
-        const label = document.createElement("strong");
-        label.textContent = "문서 목차";
-        const list = document.createElement("ul");
-        for (const heading of items) {
-            const item = document.createElement("li");
-            item.style.marginInlineStart = `${(Number(heading.tagName.slice(1)) - 1) * 0.8}em`;
-            const link = document.createElement("a");
-            link.setAttribute("href", "#" + encodeURIComponent(heading.id));
-            link.textContent = heading.textContent.trim() || heading.id;
-            item.append(link);
-            list.append(item);
-        }
-        contents.append(label, list);
-        body.prepend(contents);
-    }
-
     function preparePrintLinks(body, id) {
         const targets = new Map();
         for (const heading of body.querySelectorAll("[id]")) {
@@ -379,7 +357,7 @@
             } catch {
                 const fallback = document.createElement("span");
                 fallback.className = "pdf-missing-image";
-                fallback.textContent = image.alt || "이미지를 표시할 수 없습니다.";
+                fallback.textContent = image.alt || ui.ImageUnavailable;
                 image.replaceWith(fallback);
                 return false;
             }
@@ -393,15 +371,14 @@
             template.innerHTML = `<main>${options.Body}</main>`;
             const body = template.content.firstElementChild;
             prepareExportLinks(body, options);
-            highlightCode(body);
+            if (options.KeepCodeHighlight) {
+                highlightCode(body);
+            }
             const failedDiagrams = await renderDiagrams(body, options.Id);
             if (documentExportId !== options.Id) {
                 return;
             }
             decorateCodeBlocks(body, false, !options.PrintLayout);
-            if (options.IncludeContents) {
-                addExportContents(body);
-            }
             const missingImages = options.PrintLayout ? await preparePrintLayout(body, options) : 0;
             if (documentExportId === options.Id) {
                 post({ type: "document-export", id: options.Id, body: options.PrintLayout ? null : body.outerHTML, failedDiagrams, missingImages });
@@ -409,7 +386,7 @@
         } catch (error) {
             if (documentExportId === options.Id) {
                 endDocumentExport(options.Id);
-                post({ type: "document-export", id: options.Id, error: error?.message || "문서 내보내기 준비에 실패했습니다." });
+                post({ type: "document-export", id: options.Id, error: error?.message || ui.ExportPreparationError });
             }
         }
     }
@@ -459,19 +436,9 @@
     }
 
     window.DocShelfView = { getReadingPosition, jumpToHeading, containsRenderedText, applyAppearance, beginDocumentExport, endDocumentExport };
-    window.addEventListener("scroll", () => {
-        if (showsReading && ready) {
-            sourceIsActive = false;
-        }
-        publishPosition();
-    }, { passive: true });
+    window.addEventListener("scroll", publishPosition, { passive: true });
     window.addEventListener("resize", publishPosition);
-    sourcePane.addEventListener("scroll", () => {
-        if (showsSource && ready) {
-            sourceIsActive = true;
-        }
-        publishPosition();
-    }, { passive: true });
+    sourcePane.addEventListener("scroll", publishPosition, { passive: true });
 
     async function preparePage() {
         try {

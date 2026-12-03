@@ -28,7 +28,7 @@ namespace DocShelf.Desktop
             string? invalidName = names.FirstOrDefault(name => !WorkspaceStore.IsValidExcludedDirectoryName(name));
             if (invalidName is not null)
             {
-                _exclusionErrorTxt.Text = $"폴더 이름을 확인하세요. {invalidName}";
+                _exclusionErrorTxt.Text = AppText.Format("UiCheckFolderName", invalidName);
                 return;
             }
 

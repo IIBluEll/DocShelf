@@ -24,8 +24,8 @@ namespace DocShelf.Desktop
             string title = WebUtility.HtmlEncode(Path.GetFileNameWithoutExtension(page.DocumentPath));
             string lineNumbers = appearance.LineNumbers ? "true" : "false";
             string header = FormattableString.Invariant($@"<!doctype html>
-<html lang=""ko"" data-palette=""{appearance.Palette}"" data-code=""{appearance.CodePalette}"" data-font=""{appearance.Font}""
-      data-line-numbers=""{lineNumbers}"" style=""--reader-size:{appearance.FontSize}px;--reader-leading:{appearance.LineHeight};--reader-width:{appearance.ContentWidth}px"">
+<html lang=""{AppText.LanguageCode}"" data-palette=""{appearance.Palette}"" data-code=""{appearance.CodePalette}"" data-font=""{appearance.Font}""
+      data-line-numbers=""{lineNumbers}"" style=""--reader-size:{appearance.FontSize}px;--reader-leading:{appearance.LineHeight};--reader-width:{appearance.ContentWidth}px;--link:{appearance.LinkColor};--code-font:{appearance.CodeFontFamily}"">
 <head>
   <meta charset=""utf-8"">
   <meta name=""viewport"" content=""width=device-width, initial-scale=1"">
@@ -75,7 +75,7 @@ namespace DocShelf.Desktop
                 if (!int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int index)
                     || index >= page.Images.Count)
                 {
-                    throw new InvalidDataException("내보내기 이미지 경로를 확인할 수 없습니다.");
+                    throw new InvalidDataException(AppText.Get("UiInvalidExportImagePath"));
                 }
 
                 PreviewImage image = page.Images[index];

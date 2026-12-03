@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Markup;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
@@ -14,10 +15,10 @@ namespace DocShelf.Desktop
 {
     public partial class MainWindow
     {
-        private const string EMPTY_DOCUMENT_STATUS = "파일을 열거나 Workspace 폴더를 등록하세요.";
         private readonly ReaderSettingsStore READER_SETTINGS_STORE = new();
         private ReaderSettings _readerSettings = new();
         private ReaderSettings _appearanceSettings = new();
+        private ReaderSettingsView? _settingsView;
         private bool _darkAppearance;
 
         private void InitializeReaderSettings()
@@ -28,50 +29,117 @@ namespace DocShelf.Desktop
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
             {
-                Trace.TraceWarning("DocShelf 환경 설정을 읽을 수 없습니다. {0}", exception.Message);
+                Trace.TraceWarning(AppText.Get("UiLoadSettingsLog"), exception.Message);
             }
 
             _appearanceSettings = _readerSettings;
+            AppText.Apply(_readerSettings.Language);
+            Language = XmlLanguage.GetLanguage(AppText.LanguageCode);
             _darkAppearance = ReaderPalette.IsDark(_readerSettings.Theme);
-            ReaderPalette.Apply(_darkAppearance);
+            ReaderPalette.Apply(_darkAppearance, _readerSettings.Accent);
         }
 
-        private async void OnOpenReaderSettingsActioned(object sender, RoutedEventArgs eventArgs)
+        private void OnOpenReaderSettingsActioned(object sender, RoutedEventArgs eventArgs)
         {
-            var dialog = new ReaderSettingsWindow(_readerSettings)
+            if (_settingsView is { } existing)
             {
-                Owner = this,
-                Width = Math.Clamp(ActualWidth - 80, 580, 960),
-                Height = Math.Clamp(ActualHeight - 42, 440, 700)
-            };
-            dialog.AppearanceChanged += PreviewReaderSettings;
-            bool save = dialog.ShowDialog() == true;
-            dialog.AppearanceChanged -= PreviewReaderSettings;
-            if (_isClosed)
-            {
+                existing.FocusCategory();
                 return;
             }
 
-            if (save)
+            var view = new ReaderSettingsView(_readerSettings);
+            view.AppearanceChanged += PreviewReaderSettings;
+            view.SaveRequested += SaveReaderSettings;
+            view.CancelRequested += CloseSettingsOrSupport;
+            view.AddWorkspaceRequested += ChooseWorkspaceFolder_async;
+            view.RenameWorkspaceRequested += RenameWorkspace_async;
+            view.RemoveWorkspaceRequested += RemoveWorkspace_async;
+            view.EditExclusionsRequested += EditWorkspaceExclusions_async;
+            _showSupportPage = false;
+            _settingsView = view;
+            _settingsHost.Content = view;
+            UpdateWorkspaceButtons();
+            UpdateDocumentControls();
+            UpdateDocumentLibraryControls();
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
             {
-                try
+                if (!_isClosed && _settingsView == view)
                 {
-                    READER_SETTINGS_STORE.Save(dialog.SelectedSettings);
-                    SetReaderSettings(dialog.SelectedSettings);
+                    view.FocusCategory();
                 }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    _documentStatusTxt.Text = $"환경 설정을 저장할 수 없습니다. {exception.Message}";
-                }
-            }
-
-            await ApplyReaderAppearance_async(_readerSettings);
+            }));
         }
 
-        private void SetReaderSettings(ReaderSettings settings)
+        private async void SaveReaderSettings(ReaderSettings settings)
+        {
+            try
+            {
+                READER_SETTINGS_STORE.Save(settings);
+                bool languageChanged = SetReaderSettings(settings);
+                CloseSettingsOrSupport();
+                if (languageChanged && _activeDocumentTab is not null)
+                {
+                    await RefreshDocument_async();
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _settingsView?.ShowSaveError(AppText.Format("UiSaveSettingsError", exception.Message));
+            }
+        }
+
+        private bool DismissReaderSettings()
+        {
+            if (_settingsView is not { } view)
+            {
+                return false;
+            }
+
+            view.AppearanceChanged -= PreviewReaderSettings;
+            view.SaveRequested -= SaveReaderSettings;
+            view.CancelRequested -= CloseSettingsOrSupport;
+            view.AddWorkspaceRequested -= ChooseWorkspaceFolder_async;
+            view.RenameWorkspaceRequested -= RenameWorkspace_async;
+            view.RemoveWorkspaceRequested -= RemoveWorkspace_async;
+            view.EditExclusionsRequested -= EditWorkspaceExclusions_async;
+            _settingsView = null;
+            _settingsHost.Content = null;
+            _ = ApplyReaderAppearance_async(_readerSettings, updatePreview: false);
+            return true;
+        }
+
+        private void CloseSettingsOrSupport()
+        {
+            bool supportWasOpen = _showSupportPage;
+            bool focusWasInPage = supportWasOpen ? _supportPage.IsKeyboardFocusWithin : _settingsView?.IsKeyboardFocusWithin == true;
+            if (DismissSettingsOrSupport())
+            {
+                UpdateDocumentControls();
+                UpdateDocumentLibraryControls();
+                if (focusWasInPage)
+                {
+                    (supportWasOpen ? _supportNavBtn : _settingsNavBtn).Focus();
+                }
+                if (_readyPage is { } page)
+                {
+                    _ = ApplyPreviewAppearance_async(page);
+                }
+            }
+        }
+
+        private bool SetReaderSettings(ReaderSettings settings)
         {
             ReaderSettings previous = _readerSettings;
             _readerSettings = settings;
+            bool languageChanged = AppText.Apply(settings.Language);
+            if (languageChanged)
+            {
+                Language = XmlLanguage.GetLanguage(AppText.LanguageCode);
+                RefreshHomeWorkspaces();
+                ResetWorkspaceSearchResults();
+                _favoriteDocumentsList.Items.Refresh();
+            }
+
             if (previous.ShowToc != settings.ShowToc)
             {
                 _showTocSidebar = settings.ShowToc;
@@ -84,11 +152,12 @@ namespace DocShelf.Desktop
                 StartWatching(path);
                 UpdateDocumentStatus();
             }
+            return languageChanged;
         }
 
         private async void PreviewReaderSettings(ReaderSettings settings)
         {
-            await ApplyReaderAppearance_async(settings);
+            await ApplyReaderAppearance_async(settings, updatePreview: false);
         }
 
         private void OnSystemPreferenceChangedActioned(object sender, UserPreferenceChangedEventArgs eventArgs)
@@ -97,23 +166,25 @@ namespace DocShelf.Desktop
             {
                 if (!_isClosed && _appearanceSettings.Theme == APP_THEME.SYSTEM)
                 {
-                    await ApplyReaderAppearance_async(_appearanceSettings);
+                    _settingsView?.UpdateSample(_appearanceSettings);
+                    await ApplyReaderAppearance_async(_appearanceSettings, updatePreview: !IsSettingsOrSupportOpen);
                 }
             }));
         }
 
-        private async Task ApplyReaderAppearance_async(ReaderSettings settings)
+        private async Task ApplyReaderAppearance_async(ReaderSettings settings, bool updatePreview = true)
         {
+            bool accentChanged = _appearanceSettings.Accent != settings.Accent;
             _appearanceSettings = settings;
             bool dark = ReaderPalette.IsDark(settings.Theme);
-            if (_darkAppearance != dark)
+            if (_darkAppearance != dark || accentChanged)
             {
                 _darkAppearance = dark;
-                ReaderPalette.Apply(dark);
+                ReaderPalette.Apply(dark, settings.Accent);
             }
 
-            _documentWebView.DefaultBackgroundColor = dark ? System.Drawing.Color.FromArgb(23, 27, 34) : System.Drawing.Color.White;
-            if (_readyPage is { } page)
+            _documentWebView.DefaultBackgroundColor = dark ? System.Drawing.Color.FromArgb(20, 21, 30) : System.Drawing.Color.White;
+            if (updatePreview && _readyPage is { } page)
             {
                 await ApplyPreviewAppearance_async(page);
             }
@@ -121,6 +192,10 @@ namespace DocShelf.Desktop
 
         private DocumentAppearance GetDocumentAppearance()
         {
+            if (_settingsView is not null)
+            {
+                return DocumentAppearance.From(_readerSettings, ReaderPalette.IsDark(_readerSettings.Theme));
+            }
             return DocumentAppearance.From(_appearanceSettings, _darkAppearance);
         }
 
@@ -134,7 +209,7 @@ namespace DocShelf.Desktop
             {
                 if (!_isClosed && page == _readyPage)
                 {
-                    _documentStatusTxt.Text = "본문 스타일을 표시할 수 없습니다.";
+                    SetDocumentStatus(AppText.Get("UiApplyDocumentStyleError"));
                 }
             }
         }
@@ -149,12 +224,18 @@ namespace DocShelf.Desktop
             try
             {
                 Clipboard.SetText(code);
-                _documentStatusTxt.Text = "코드를 복사했습니다.";
+                SetDocumentStatus(AppText.Get("UiCodeCopied"));
             }
             catch (ExternalException)
             {
-                _documentStatusTxt.Text = "클립보드를 사용할 수 없습니다.";
+                SetDocumentStatus(AppText.Get("UiClipboardUnavailable"));
             }
+        }
+
+        private void SetDocumentStatus(string message)
+        {
+            _documentStatusTxt.Tag = null;
+            _documentStatusTxt.Text = message;
         }
 
         private void UpdateDocumentStatus()
@@ -163,30 +244,17 @@ namespace DocShelf.Desktop
             _watchIndicator.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, watching ? "ReaderSuccess" : "ReaderMuted");
             if (_readyPage is not null)
             {
-                string status = watching ? "파일 변경 감지 활성화" : _readerSettings.AutoRefresh
-                    ? "파일 변경을 감지할 수 없습니다." : "자동 갱신 꺼짐";
-                _documentStatusTxt.Text = status;
+                string status = watching ? AppText.Get("UiWatchingDocument") : _readerSettings.AutoRefresh
+                    ? AppText.Get("UiCannotWatchDocument") : AppText.Get("UiAutoRefreshOff");
+                SetDocumentStatus(status);
             }
             UpdateDocumentInfo();
         }
 
         private void UpdateDocumentInfo()
         {
-            _documentInfoTxt.Text = _readyPage is { } page ? $"{page.EncodingName}  ·  Markdown  ·  {_documentWebView.ZoomFactor:P0}" : string.Empty;
-        }
-
-        private void OnLibrarySectionChangedActioned(object sender, RoutedEventArgs eventArgs)
-        {
-            _recentLibraryPanel.Visibility = _recentDocumentsNav.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-            _favoriteLibraryPanel.Visibility = _favoriteDocumentsNav.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        private async void OnToggleSourceViewActioned(object sender, RoutedEventArgs eventArgs)
-        {
-            if (_activeDocumentTab is { } tab)
-            {
-                await ChangeReadingMode_async(tab, tab.Mode == READING_MODE.SOURCE ? READING_MODE.READING : READING_MODE.SOURCE);
-            }
+            _documentInfoTxt.Text = _readyPage is { } page
+                ? $"{page.EncodingName}  ·  {(page.IsPlainText ? "TXT" : "Markdown")}  ·  {_documentWebView.ZoomFactor:P0}" : string.Empty;
         }
 
         private void OnRevealDocumentActioned(object sender, RoutedEventArgs eventArgs)
@@ -203,7 +271,7 @@ namespace DocShelf.Desktop
             }
             catch (Win32Exception)
             {
-                _documentStatusTxt.Text = "탐색기에서 문서를 표시할 수 없습니다.";
+                SetDocumentStatus(AppText.Get("UiRevealDocumentError"));
             }
         }
 
@@ -231,7 +299,7 @@ namespace DocShelf.Desktop
             {
                 bool maximized = WindowState == WindowState.Maximized;
                 button.Content = maximized ? "❐" : "□";
-                AutomationProperties.SetName(button, maximized ? "이전 크기로 복원" : "최대화");
+                button.SetResourceReference(AutomationProperties.NameProperty, maximized ? "UiRestoreWindow" : "UiMaximize");
             }
         }
 

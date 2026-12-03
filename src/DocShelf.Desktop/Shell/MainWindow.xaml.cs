@@ -25,7 +25,6 @@ namespace DocShelf.Desktop
         private string? _pendingFindTerm;
         private PreviewPage? _displayedPage;
         private PreviewPage? _readyPage;
-        private bool _syncingToc;
         private bool _isClosed;
 
         public MainWindow()
@@ -40,7 +39,6 @@ namespace DocShelf.Desktop
             PREVIEW.CodeCopyRequested += OnCopyCodeActioned;
             RELOAD_TIMER = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             RELOAD_TIMER.Tick += OnReloadTimerTickActioned;
-            WORKSPACE_REFRESH_TIMER.Tick += OnWorkspaceRefreshTimerActioned;
             _documentTabList.ItemsSource = DOCUMENT_TABS;
             CommandBindings.Add(new CommandBinding(CloseDocumentTabCommand, OnCloseDocumentTabActioned));
             CommandBindings.Add(new CommandBinding(CloseOtherDocumentTabsCommand, OnCloseOtherDocumentTabsActioned));
@@ -50,17 +48,22 @@ namespace DocShelf.Desktop
             SystemEvents.UserPreferenceChanged += OnSystemPreferenceChangedActioned;
             _documentWebView.ZoomFactorChanged += (_, _) => UpdateDocumentInfo();
             _showTocSidebar = _readerSettings.ShowToc;
-            _allDocumentsNav.IsChecked = true;
             UpdateDocumentControls();
+            UpdateHomeDocumentLists();
             _ = ApplyReaderAppearance_async(_readerSettings);
         }
 
         private async void OnOpenFileActioned(object sender, RoutedEventArgs eventArgs)
         {
+            await OpenFilePicker_async();
+        }
+
+        private async Task OpenFilePicker_async()
+        {
             var picker = new OpenFileDialog
             {
-                Title = "Markdown 문서 열기",
-                Filter = "Markdown 문서 (*.md;*.markdown)|*.md;*.markdown",
+                Title = AppText.Get("UiOpenDocument"),
+                Filter = AppText.Get("UiDocumentFileFilter"),
                 CheckFileExists = true
             };
 
@@ -86,11 +89,11 @@ namespace DocShelf.Desktop
             READING_MODE mode = tab.Mode;
             string allowedRoot = GetPreviewRoot(tab);
             UpdateBreadcrumb();
-            _documentStatusTxt.Text = $"{Path.GetFileName(path)} · 읽는 중…";
+            SetDocumentStatus(AppText.Format("UiReadingFile", Path.GetFileName(path)));
 
             try
             {
-                var (markdown, encodingName) = await ReadMarkdown_async(path, readBoundary, token);
+                var (text, encodingName) = await ReadDocumentText_async(path, readBoundary, token);
                 await PREVIEW.EnsureReady_async();
                 token.ThrowIfCancellationRequested();
 
@@ -101,7 +104,7 @@ namespace DocShelf.Desktop
                 }
 
                 DocumentAppearance appearance = GetDocumentAppearance();
-                PreviewPage page = await Task.Run(() => new PreviewPage(markdown, path, allowedRoot, position, mode, appearance, encodingName), token);
+                PreviewPage page = await Task.Run(() => new PreviewPage(text, path, allowedRoot, position, mode, appearance, encodingName), token);
                 token.ThrowIfCancellationRequested();
 
                 tab.Position = position;
@@ -111,9 +114,7 @@ namespace DocShelf.Desktop
                 _toggleFavoriteBtn.IsEnabled = false;
                 UpdateExportControls();
                 UpdateDocumentInfo();
-                _syncingToc = true;
-                _tocList.ItemsSource = page.Headings;
-                _syncingToc = false;
+                SetDocumentOutline(page);
                 PREVIEW.Show(page);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -128,10 +129,10 @@ namespace DocShelf.Desktop
                     if (exception is FileNotFoundException or DirectoryNotFoundException)
                     {
                         description = _watcher is null
-                            ? "파일이 사라졌습니다. 경로가 복구되면 문서 새로고침을 누르세요."
-                            : "파일이 사라졌습니다. 파일이 다시 생기면 갱신합니다.";
+                            ? AppText.Get("UiDocumentLostManualReload")
+                            : AppText.Get("UiDocumentLostAutoReload");
                     }
-                    _documentStatusTxt.Text = $"{Path.GetFileName(path)} · {description}";
+                    SetDocumentStatus($"{Path.GetFileName(path)} · {description}");
                 }
             }
             finally
@@ -143,7 +144,7 @@ namespace DocShelf.Desktop
             }
         }
 
-        private static async Task<(string Text, string EncodingName)> ReadMarkdown_async(string path, string? allowedRoot, CancellationToken token)
+        private static async Task<(string Text, string EncodingName)> ReadDocumentText_async(string path, string? allowedRoot, CancellationToken token)
         {
             const int MAX_ATTEMPTS = 5;
             for (int attempt = 1; ; attempt++)
@@ -153,8 +154,8 @@ namespace DocShelf.Desktop
                 {
                     using FileStream stream = LocalDocumentPaths.OpenRead(path, allowedRoot);
                     using var reader = new StreamReader(stream);
-                    string markdown = await reader.ReadToEndAsync(token);
-                    return (markdown, reader.CurrentEncoding.WebName.ToUpperInvariant());
+                    string text = await reader.ReadToEndAsync(token);
+                    return (text, reader.CurrentEncoding.WebName.ToUpperInvariant());
                 }
                 catch (IOException) when (attempt < MAX_ATTEMPTS)
                 {
@@ -167,7 +168,7 @@ namespace DocShelf.Desktop
         {
             eventArgs.Handled = true;
             string? path = GetDroppedPath(eventArgs);
-            bool accepted = path is not null && (Directory.Exists(path) ? !_workspaceBusy : LocalDocumentPaths.IsMarkdown(path));
+            bool accepted = path is not null && (Directory.Exists(path) ? !_workspaceBusy : LocalDocumentPaths.IsSupportedDocument(path));
             eventArgs.Effects = accepted ? DragDropEffects.Copy : DragDropEffects.None;
         }
 
@@ -189,7 +190,7 @@ namespace DocShelf.Desktop
                     await AddWorkspaceFolder_async(path);
                 }
             }
-            else if (LocalDocumentPaths.IsMarkdown(path) && File.Exists(path))
+            else if (LocalDocumentPaths.IsSupportedDocument(path) && File.Exists(path))
             {
                 eventArgs.Effects = DragDropEffects.Copy;
                 await OpenDocument_async(path);
@@ -296,7 +297,7 @@ namespace DocShelf.Desktop
 
         private async Task OpenDocumentFind_async(string findTerm = "")
         {
-            if (_isClosed || _readyPage is not { } page || _activeDocumentTab is not { } tab)
+            if (_isClosed || IsSettingsOrSupportOpen || _readyPage is not { } page || _activeDocumentTab is not { } tab)
             {
                 return;
             }
@@ -324,7 +325,7 @@ namespace DocShelf.Desktop
             {
                 if ( !_isClosed && page == _readyPage )
                 {
-                    _documentStatusTxt.Text = "본문 검색창을 열 수 없습니다.";
+                    SetDocumentStatus(AppText.Get("UiOpenFindError"));
                 }
             }
         }
@@ -339,7 +340,8 @@ namespace DocShelf.Desktop
 
             _readyPage = page;
             tab.HasRendered = true;
-            _findDocumentBtn.IsEnabled = true;
+            UpdateOutlineSelection(tab.Position);
+            _findDocumentBtn.IsEnabled = !IsSettingsOrSupportOpen;
             UpdateExportControls();
             UpdateDocumentStatus();
             if (page.Appearance != GetDocumentAppearance())
@@ -365,7 +367,7 @@ namespace DocShelf.Desktop
         {
             if (page == _displayedPage && page.DocumentPath == CurrentDocumentPath)
             {
-                _documentStatusTxt.Text = $"{Path.GetFileName(page.DocumentPath)} · 문서 미리보기를 표시할 수 없습니다.";
+                SetDocumentStatus(AppText.Format("UiPreviewError", Path.GetFileName(page.DocumentPath)));
             }
         }
 
@@ -384,7 +386,7 @@ namespace DocShelf.Desktop
                 }
                 catch (Win32Exception exception)
                 {
-                    _documentStatusTxt.Text = $"브라우저를 열 수 없습니다. {exception.Message}";
+                    SetDocumentStatus(AppText.Format("UiOpenBrowserError", exception.Message));
                 }
 
                 return;
@@ -412,35 +414,7 @@ namespace DocShelf.Desktop
             }
 
             tab.Position = position;
-            string? anchor = position.SourceIsActive ? position.SourceAnchor : position.Anchor;
-            TocItem? item = page.Headings.FirstOrDefault(heading => heading.Anchor == anchor);
-            if (!ReferenceEquals(_tocList.SelectedItem, item))
-            {
-                _syncingToc = true;
-                _tocList.SelectedItem = item;
-                if (item is not null)
-                {
-                    _tocList.ScrollIntoView(item);
-                }
-                _syncingToc = false;
-            }
-        }
-
-        private async void OnTocSelectionChangedActioned(object sender, SelectionChangedEventArgs eventArgs)
-        {
-            if (!_syncingToc && _tocList.SelectedItem is TocItem item)
-            {
-                await JumpToHeading_async(item.Anchor);
-            }
-        }
-
-        private async void OnTocMouseDownActioned(object sender, MouseButtonEventArgs eventArgs)
-        {
-            if (eventArgs.OriginalSource is DependencyObject element
-                && ItemsControl.ContainerFromElement(_tocList, element) is ListBoxItem { IsSelected: true, DataContext: TocItem item })
-            {
-                await JumpToHeading_async(item.Anchor);
-            }
+            UpdateOutlineSelection(position);
         }
 
         private async Task JumpToHeading_async(string anchor)
@@ -458,7 +432,7 @@ namespace DocShelf.Desktop
             {
                 if (!_isClosed)
                 {
-                    _documentStatusTxt.Text = "목차로 이동하지 못했습니다.";
+                    SetDocumentStatus(AppText.Get("UiJumpToHeadingError"));
                 }
             }
         }
@@ -469,7 +443,7 @@ namespace DocShelf.Desktop
             SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChangedActioned;
             _documentExportCancellation?.Cancel();
             _workspaceSearchCancellation?.Cancel();
-            StopWorkspaceWatchers();
+            _workspaceScanCancellation?.Cancel();
             _loadCancellation?.Cancel();
             RELOAD_TIMER.Stop();
             _watcher?.Dispose();

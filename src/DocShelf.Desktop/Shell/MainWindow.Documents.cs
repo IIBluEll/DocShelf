@@ -38,6 +38,12 @@ namespace DocShelf.Desktop
             }
 
             string fullPath = Path.GetFullPath(path);
+            if (!LocalDocumentPaths.IsSupportedDocument(fullPath))
+            {
+                SetDocumentStatus(AppText.Get("UiSelectSupportedDocument"));
+                return Task.CompletedTask;
+            }
+
             DocumentTab? tab = FindDocumentTab(fullPath);
             if (tab is null)
             {
@@ -70,6 +76,7 @@ namespace DocShelf.Desktop
 
         private Task ActivateDocumentTab_async(DocumentTab tab, string? findTerm = null)
         {
+            DismissSettingsOrSupport();
             RELOAD_TIMER.Stop();
             bool switchingTabs = _activeDocumentTab is not null && _activeDocumentTab != tab;
             if (switchingTabs)
@@ -84,7 +91,7 @@ namespace DocShelf.Desktop
             _displayedPage = null;
             _readyPage = null;
             _findDocumentBtn.IsEnabled = false;
-            _tocList.ItemsSource = null;
+            SetDocumentOutline(null);
             UpdateDocumentControls();
             UpdateDocumentLibraryControls();
             StartWatching(tab.Path);
@@ -93,23 +100,33 @@ namespace DocShelf.Desktop
 
         private void UpdateDocumentControls()
         {
+            bool settingsOpen = _settingsView is not null;
+            bool showReader = !IsSettingsOrSupportOpen && _activeDocumentTab is not null;
             _syncingDocumentControls = true;
-            _documentTabList.SelectedItem = _activeDocumentTab;
-            _readingModeDrop.SelectedIndex = _activeDocumentTab is { } tab ? (int)tab.Mode : -1;
+            _documentTabList.SelectedItem = showReader ? _activeDocumentTab : null;
             _syncingDocumentControls = false;
 
-            bool hasDocument = _activeDocumentTab is not null;
-            _readingModeDrop.IsEnabled = hasDocument;
-            _reloadBtn.IsEnabled = hasDocument;
+            _readingModeBtn.IsChecked = _activeDocumentTab?.Mode == READING_MODE.READING;
+            _sourceModeBtn.IsChecked = _activeDocumentTab?.Mode == READING_MODE.SOURCE;
+            _reloadMenuItem.IsEnabled = showReader;
+            _revealDocumentMenuItem.IsEnabled = showReader;
+            _findDocumentBtn.IsEnabled = showReader && _readyPage is not null;
             _documentBar.Visibility = DOCUMENT_TABS.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            _documentWebView.Visibility = hasDocument ? Visibility.Visible : Visibility.Collapsed;
-            _welcomePanel.Visibility = hasDocument ? Visibility.Collapsed : Visibility.Visible;
-            _toggleSourceBtn.Content = _activeDocumentTab?.Mode == READING_MODE.SOURCE ? "▤  읽기 보기" : "▤  원본 보기";
+            _readerToolbar.Visibility = showReader ? Visibility.Visible : Visibility.Collapsed;
+            _documentWebView.Visibility = showReader ? Visibility.Visible : Visibility.Collapsed;
+            _settingsHost.Visibility = settingsOpen ? Visibility.Visible : Visibility.Collapsed;
+            _settingsNavBtn.Tag = settingsOpen ? "Active" : null;
+            _supportPage.Visibility = _showSupportPage ? Visibility.Visible : Visibility.Collapsed;
+            _supportNavBtn.Tag = _showSupportPage ? "Active" : null;
+            bool showHome = !showReader && !IsSettingsOrSupportOpen;
+            _welcomePanel.Visibility = showHome ? Visibility.Visible : Visibility.Collapsed;
+            _homeBtn.Tag = showHome ? "Active" : null;
+            SyncWorkspaceDocumentSelection();
             UpdateTocVisibility();
             UpdateDocumentStatus();
             UpdateExportControls();
             UpdateBreadcrumb();
-            if (_activeDocumentTab is { } activeTab)
+            if (showReader && _activeDocumentTab is { } activeTab)
             {
                 _documentTabList.ScrollIntoView(activeTab);
             }
@@ -117,32 +134,42 @@ namespace DocShelf.Desktop
 
         private void UpdateBreadcrumb()
         {
-            _breadcrumbTxt.Visibility = CurrentDocumentPath is null ? Visibility.Collapsed : Visibility.Visible;
             if (CurrentDocumentPath is not { } path)
             {
                 _breadcrumbTxt.Text = string.Empty;
+                _breadcrumbTxt.ToolTip = null;
                 return;
             }
 
-            string crumb = GetWorkspaceFor(path) is { } root
-                ? $"{Path.GetFileName(root)}\\{Path.GetRelativePath(root, path)}" : path;
-            _breadcrumbTxt.Text = crumb.Replace("\\", " / ", StringComparison.Ordinal);
+            string basePath = GetWorkspaceFor(path) ?? Path.GetPathRoot(path)!;
+            string rootLabel = GetWorkspaceName(basePath);
+            _breadcrumbTxt.Text = rootLabel + "  ›  " + Path.GetRelativePath(basePath, path).Replace("\\", "  ›  ", StringComparison.Ordinal);
             _breadcrumbTxt.ToolTip = path;
         }
 
         private async void OnDocumentTabSelectionChangedActioned(object sender, SelectionChangedEventArgs eventArgs)
         {
-            if (!_syncingDocumentControls && _documentTabList.SelectedItem is DocumentTab tab && tab != _activeDocumentTab)
+            if (_syncingDocumentControls || _documentTabList.SelectedItem is not DocumentTab tab)
+            {
+                return;
+            }
+
+            if (tab == _activeDocumentTab)
+            {
+                CloseSettingsOrSupport();
+            }
+            else
             {
                 await ActivateDocumentTab_async(tab);
             }
         }
 
-        private async void OnReadingModeChangedActioned(object sender, SelectionChangedEventArgs eventArgs)
+        private async void OnReadingModeChangedActioned(object sender, RoutedEventArgs eventArgs)
         {
-            if (!_syncingDocumentControls && _activeDocumentTab is { } tab && _readingModeDrop.SelectedIndex >= 0)
+            if (_activeDocumentTab is { } tab && sender is RadioButton { Tag: string modeName }
+                && Enum.TryParse(modeName, out READING_MODE mode))
             {
-                await ChangeReadingMode_async(tab, (READING_MODE)_readingModeDrop.SelectedIndex);
+                await ChangeReadingMode_async(tab, mode);
             }
         }
 
@@ -189,7 +216,7 @@ namespace DocShelf.Desktop
             {
                 UpdateDocumentControls();
             }
-            else if (DOCUMENT_TABS.Count > 0)
+            else if (DOCUMENT_TABS.Count > 0 && !IsSettingsOrSupportOpen)
             {
                 await ActivateDocumentTab_async(DOCUMENT_TABS[Math.Min(index, DOCUMENT_TABS.Count - 1)]);
             }
@@ -259,13 +286,18 @@ namespace DocShelf.Desktop
 
         private Task SwitchDocumentTab_async(int offset)
         {
-            if (_activeDocumentTab is not { } tab || DOCUMENT_TABS.Count < 2)
+            int count = DOCUMENT_TABS.Count;
+            if (count == 0 || (count == 1 && _activeDocumentTab is not null))
             {
+                if (count == 1)
+                {
+                    CloseSettingsOrSupport();
+                }
                 return Task.CompletedTask;
             }
 
-            int index = DOCUMENT_TABS.IndexOf(tab);
-            int destination = (index + offset + DOCUMENT_TABS.Count) % DOCUMENT_TABS.Count;
+            int destination = _activeDocumentTab is { } tab ? (DOCUMENT_TABS.IndexOf(tab) + offset + count) % count
+                : offset > 0 ? 0 : count - 1;
             return ActivateDocumentTab_async(DOCUMENT_TABS[destination]);
         }
 
@@ -292,7 +324,7 @@ namespace DocShelf.Desktop
 
                 if (!File.Exists(tab.Path))
                 {
-                    _documentStatusTxt.Text = $"닫은 문서를 찾을 수 없습니다. {tab.Path}";
+                    SetDocumentStatus(AppText.Format("UiClosedDocumentMissing", tab.Path));
                     return Task.CompletedTask;
                 }
 
@@ -318,11 +350,12 @@ namespace DocShelf.Desktop
             _displayedPage = null;
             _readyPage = null;
             _findDocumentBtn.IsEnabled = false;
-            _tocList.ItemsSource = null;
+            SetDocumentOutline(null);
             UpdateDocumentControls();
             UpdateDocumentLibraryControls();
             PREVIEW.Clear();
-            _documentStatusTxt.Text = EMPTY_DOCUMENT_STATUS;
+            _documentStatusTxt.SetResourceReference(TextBlock.TextProperty, "UiEmptyDocumentStatus");
+            _documentStatusTxt.Tag = "Empty";
             SaveDocumentLibrary();
         }
 
@@ -338,7 +371,7 @@ namespace DocShelf.Desktop
                 if (!_isClosed)
                 {
                     _sessionLoaded = true;
-                    _documentStatusTxt.Text = "이전 문서 세션을 읽을 수 없습니다.";
+                    SetDocumentStatus(AppText.Get("UiReadSessionError"));
                 }
                 return null;
             }
@@ -366,7 +399,8 @@ namespace DocShelf.Desktop
                 }
             }
 
-            return FindDocumentTab(session?.ActivePath) ?? DOCUMENT_TABS.FirstOrDefault();
+            UpdateDocumentControls();
+            return session?.ActivePath is { } activePath ? FindDocumentTab(activePath) ?? DOCUMENT_TABS.FirstOrDefault() : null;
         }
 
         private void SaveDocumentSession()
@@ -383,7 +417,7 @@ namespace DocShelf.Desktop
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                Trace.TraceWarning("DocShelf 문서 세션을 저장할 수 없습니다. {0}", exception.Message);
+                Trace.TraceWarning(AppText.Get("UiSaveSessionLog"), exception.Message);
             }
         }
     }

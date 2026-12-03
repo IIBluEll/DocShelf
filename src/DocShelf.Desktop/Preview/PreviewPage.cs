@@ -22,6 +22,7 @@ namespace DocShelf.Desktop
         public string AllowedRoot { get; }
         public READING_MODE Mode { get; }
         public string EncodingName { get; }
+        public bool IsPlainText { get; }
         public DocumentAppearance Appearance { get; }
         public IReadOnlyList<TocItem> Headings { get; }
         public IReadOnlyList<PreviewImage> Images => IMAGES;
@@ -29,7 +30,7 @@ namespace DocShelf.Desktop
         public string RenderedBody { get; }
         public byte[] Html { get; }
 
-        public PreviewPage(string markdown, string documentPath, string allowedRoot, ReadingPosition position, READING_MODE mode,
+        public PreviewPage(string text, string documentPath, string allowedRoot, ReadingPosition position, READING_MODE mode,
             DocumentAppearance appearance, string encodingName)
         {
             DocumentPath = documentPath;
@@ -37,16 +38,39 @@ namespace DocShelf.Desktop
             Mode = mode;
             EncodingName = encodingName;
             Appearance = appearance;
-            RenderedMarkdown rendered = MarkdownRenderer.Render(markdown, RouteLink);
-            Headings = rendered.Headings;
-            RenderedBody = rendered.BodyHtml;
+            IsPlainText = LocalDocumentPaths.IsPlainText(documentPath);
+            if (IsPlainText)
+            {
+                Headings = Array.Empty<TocItem>();
+                RenderedBody = $"<div class=\"plain-text-document\">{WebUtility.HtmlEncode(text)}</div>";
+            }
+            else
+            {
+                RenderedMarkdown rendered = MarkdownRenderer.Render(text, RouteLink);
+                Headings = rendered.Headings;
+                RenderedBody = rendered.BodyHtml;
+            }
+
             string modeName = mode.ToString().ToLowerInvariant();
-            string sourceHtml = mode == READING_MODE.READING ? string.Empty : RenderSource(markdown, Headings);
+            string sourceHtml = mode == READING_MODE.READING ? string.Empty : RenderSource(text, Headings);
+            string sourceLabel = WebUtility.HtmlEncode(AppText.Get(IsPlainText ? "UiTextSource" : "UiMarkdownSource"));
             string bodyHtml = mode == READING_MODE.SOURCE ? string.Empty : RenderedBody;
             string serializedPosition = WebUtility.HtmlEncode(JsonSerializer.Serialize(position));
             string serializedAppearance = WebUtility.HtmlEncode(JsonSerializer.Serialize(appearance));
+            string serializedUiText = WebUtility.HtmlEncode(JsonSerializer.Serialize(new
+            {
+                MermaidUnavailable = AppText.Get("UiWebMermaidUnavailable"),
+                MermaidDiagram = AppText.Get("UiWebMermaidDiagram"),
+                MermaidError = AppText.Get("UiWebMermaidError"),
+                DiagramUnavailable = AppText.Get("UiWebDiagramUnavailable"),
+                Code = AppText.Get("UiWebCode"),
+                Copy = AppText.Get("UiWebCopy"),
+                CopyCode = AppText.Get("UiWebCopyCode"),
+                ImageUnavailable = AppText.Get("UiWebImageUnavailable"),
+                ExportPreparationError = AppText.Get("UiWebExportPreparationError")
+            }));
             Html = Encoding.UTF8.GetBytes($@"<!doctype html>
-<html lang=""ko"">
+<html lang=""{AppText.LanguageCode}"">
 <head>
   <meta charset=""utf-8"">
   <meta name=""viewport"" content=""width=device-width, initial-scale=1"">
@@ -56,37 +80,37 @@ namespace DocShelf.Desktop
   <script defer src=""/app/highlight.min.js""></script>
   <script defer src=""/app/viewer.js""></script>
 </head>
-<body data-position=""{serializedPosition}"" data-mode=""{modeName}"" data-appearance=""{serializedAppearance}"">
+<body data-position=""{serializedPosition}"" data-mode=""{modeName}"" data-appearance=""{serializedAppearance}"" data-ui-text=""{serializedUiText}"">
   <div class=""document-layout"">
-    <pre id=""source-pane"" tabindex=""0"" aria-label=""Markdown 원본""><code>{sourceHtml}</code></pre>
+    <pre id=""source-pane"" tabindex=""0"" aria-label=""{sourceLabel}""><code>{sourceHtml}</code></pre>
     <main>{bodyHtml}</main>
   </div>
 </body>
 </html>");
         }
 
-        private static string RenderSource(string markdown, IReadOnlyList<TocItem> headings)
+        private static string RenderSource(string text, IReadOnlyList<TocItem> headings)
         {
-            var html = new StringBuilder(markdown.Length);
+            var html = new StringBuilder(text.Length);
             int offset = 0;
             foreach (TocItem heading in headings)
             {
                 int nextOffset = heading.SourceOffset;
-                if (nextOffset < offset || nextOffset > markdown.Length)
+                if (nextOffset < offset || nextOffset > text.Length)
                 {
                     continue;
                 }
 
-                html.Append(WebUtility.HtmlEncode(markdown.Substring(offset, nextOffset - offset)));
-                ReadOnlySpan<char> remainder = markdown.AsSpan(nextOffset);
+                html.Append(WebUtility.HtmlEncode(text.Substring(offset, nextOffset - offset)));
+                ReadOnlySpan<char> remainder = text.AsSpan(nextOffset);
                 int lineBreak = remainder.IndexOfAny('\r', '\n');
                 int length = lineBreak >= 0 ? lineBreak : remainder.Length;
                 html.Append("<span data-source-anchor=\"").Append(WebUtility.HtmlEncode(heading.Anchor)).Append("\">");
-                html.Append(WebUtility.HtmlEncode(markdown.Substring(nextOffset, length))).Append("</span>");
+                html.Append(WebUtility.HtmlEncode(text.Substring(nextOffset, length))).Append("</span>");
                 offset = nextOffset + length;
             }
 
-            html.Append(WebUtility.HtmlEncode(markdown.Substring(offset)));
+            html.Append(WebUtility.HtmlEncode(text.Substring(offset)));
             return html.ToString();
         }
 
@@ -119,7 +143,7 @@ namespace DocShelf.Desktop
 
             if (!isImage)
             {
-                return LocalDocumentPaths.IsMarkdown(localPath) ? AddLink(new PreviewLink(localPath, anchor, false)) : null;
+                return LocalDocumentPaths.IsSupportedDocument(localPath) ? AddLink(new PreviewLink(localPath, anchor, false)) : null;
             }
 
             string? contentType = Path.GetExtension(localPath).ToLowerInvariant() switch

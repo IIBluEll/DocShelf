@@ -27,32 +27,60 @@ namespace DocShelf.Desktop
             }
         }
 
-        public static void Apply(bool dark)
+        internal static (int Light, int Dark) GetAccentColors(APP_ACCENT accent) => accent switch
         {
-            Set("ReaderSurface", dark ? 0x171B22 : 0xFDFDFE);
-            Set("ReaderChrome", dark ? 0x232932 : 0xEDF0F3);
-            Set("ReaderSidebar", dark ? 0x1F252E : 0xF4F7FA);
-            Set("ReaderInput", dark ? 0x252D38 : 0xEBEFF3);
-            Set("ReaderBorder", dark ? 0x384351 : 0xDAE3EE);
-            Set("ReaderText", dark ? 0xE5EAF2 : 0x2E3B50);
-            Set("ReaderMuted", dark ? 0xA4B1C2 : 0x627692);
-            Set("ReaderHover", dark ? 0x293342 : 0xEAF0F7);
-            Set("ReaderSelected", dark ? 0x2D405A : 0xDEE7F4);
-            Set("ReaderAccent", dark ? 0x92C5FF : 0x245A99);
-            Set("ReaderPrimary", dark ? 0x34445A : 0x303E52);
-            Set("ReaderPrimaryHover", dark ? 0x405572 : 0x425675);
+            APP_ACCENT.BLUE => (0x2458AE, 0x9ABCFF),
+            APP_ACCENT.SKY => (0x126386, 0x91D8FA),
+            APP_ACCENT.MINT => (0x126A50, 0x88DEBA),
+            APP_ACCENT.OLIVE => (0x4D641F, 0xC0D98B),
+            APP_ACCENT.ORANGE => (0x984817, 0xFFBA88),
+            APP_ACCENT.PINK => (0x9B3364, 0xFFABC9),
+            APP_ACCENT.LILAC => (0x7442A2, 0xD7ADFA),
+            _ => (0x5737C5, 0xC4ADFF)
+        };
+
+        public static void Apply(bool dark, APP_ACCENT accent)
+        {
+            int surface = dark ? 0x14151E : 0xFDFDFE;
+            int chrome = dark ? 0x191A25 : 0xF0F0F7;
+            int sidebar = dark ? 0x1C1D29 : 0xF4F3F9;
+            int text = dark ? 0xF2F1F8 : 0x191923;
+            int hover = dark ? 0x292B3C : 0xEBEAF3;
+            var colors = GetAccentColors(accent);
+            int accentText = dark ? colors.Dark : colors.Light;
+            int selection = Blend(sidebar, accentText, dark ? 22 : 13);
+            Set("ReaderSurface", surface);
+            Set("ReaderChrome", chrome);
+            Set("ReaderSidebar", sidebar);
+            Set("ReaderInput", dark ? 0x242637 : 0xECEBF4);
+            Set("ReaderBorder", dark ? 0x373849 : 0xDDDEEB);
+            Set("ReaderText", text);
+            Set("ReaderMuted", dark ? 0xB2B1C6 : 0x555466);
+            Set("ReaderHover", hover);
+            Set("ReaderSelected", selection);
+            Set("ReaderAccent", accentText);
+            Set("ReaderAccentBorder", Blend(sidebar, accentText, dark ? 51 : 31));
+            Set("ReaderPrimary", colors.Light);
+            Set("ReaderPrimaryHover", Blend(colors.Light, 0x000000, 13));
             Set("ReaderError", dark ? 0xFFB7AD : 0x9B3328);
             Set("ReaderSuccess", dark ? 0x56C985 : 0x11824A);
-            Set(SystemColors.MenuBrushKey, dark ? 0x232932 : 0xFDFDFE);
-            Set(SystemColors.MenuTextBrushKey, dark ? 0xE5EAF2 : 0x2E3B50);
-            Set(SystemColors.WindowBrushKey, dark ? 0x171B22 : 0xFDFDFE);
-            Set(SystemColors.WindowTextBrushKey, dark ? 0xE5EAF2 : 0x2E3B50);
-            Set(SystemColors.ControlBrushKey, dark ? 0x232932 : 0xEDF0F3);
-            Set(SystemColors.ControlTextBrushKey, dark ? 0xE5EAF2 : 0x2E3B50);
-            Set(SystemColors.HighlightBrushKey, dark ? 0x2D405A : 0xDEE7F4);
-            Set(SystemColors.HighlightTextBrushKey, dark ? 0xE5EAF2 : 0x245A99);
-            Set(SystemColors.InactiveSelectionHighlightBrushKey, dark ? 0x293342 : 0xEAF0F7);
-            Set(SystemColors.InactiveSelectionHighlightTextBrushKey, dark ? 0xE5EAF2 : 0x2E3B50);
+            Set(SystemColors.MenuBrushKey, sidebar);
+            Set(SystemColors.MenuTextBrushKey, text);
+            Set(SystemColors.WindowBrushKey, surface);
+            Set(SystemColors.WindowTextBrushKey, text);
+            Set(SystemColors.ControlBrushKey, chrome);
+            Set(SystemColors.ControlTextBrushKey, text);
+            Set(SystemColors.HighlightBrushKey, selection);
+            Set(SystemColors.HighlightTextBrushKey, accentText);
+            Set(SystemColors.InactiveSelectionHighlightBrushKey, hover);
+            Set(SystemColors.InactiveSelectionHighlightTextBrushKey, text);
+        }
+
+        private static int Blend(int background, int foreground, int percentage)
+        {
+            int Channel(int shift) =>
+                (((background >> shift) & 0xFF) * (100 - percentage) + ((foreground >> shift) & 0xFF) * percentage) / 100;
+            return (Channel(16) << 16) | (Channel(8) << 8) | Channel(0);
         }
 
         private static void Set(object key, int rgb)

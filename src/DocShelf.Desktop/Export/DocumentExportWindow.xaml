@@ -1,0 +1,167 @@
+<Window x:Class="DocShelf.Desktop.DocumentExportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource UiExportDocument}" Width="580" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStyle="None" AllowsTransparency="True" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Background="Transparent" Foreground="{DynamicResource ReaderText}" FontFamily="Segoe UI, Malgun Gothic"
+        FontSize="14" UseLayoutRounding="True">
+    <Window.Resources>
+        <Style x:Key="ExportFormatCard" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource ReaderText}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Card" Padding="10,9" MinHeight="60" CornerRadius="8" BorderThickness="1"
+                                Background="{DynamicResource ReaderSurface}" BorderBrush="{DynamicResource ReaderBorder}">
+                            <DockPanel>
+                                <Grid DockPanel.Dock="Left" Width="15" Height="15" VerticalAlignment="Center" Margin="0,0,9,0">
+                                    <Ellipse x:Name="Circle" Stroke="{DynamicResource ReaderMuted}" StrokeThickness="1.2" />
+                                    <Ellipse x:Name="Dot" Fill="{DynamicResource ReaderAccent}" Margin="3" Visibility="Collapsed" />
+                                </Grid>
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource ReaderHover}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource ReaderSelected}" />
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource ReaderAccent}" />
+                                <Setter TargetName="Circle" Property="Stroke" Value="{DynamicResource ReaderAccent}" />
+                                <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource ReaderAccent}" />
+                                <Setter TargetName="Card" Property="BorderThickness" Value="2" />
+                                <Setter TargetName="Card" Property="Padding" Value="9,8" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ExportDivider" TargetType="Border">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource ReaderBorder}" />
+            <Setter Property="Margin" Value="0,14" />
+        </Style>
+        <Style x:Key="ExportDetail" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource ReaderMuted}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </Window.Resources>
+    <Grid Margin="15">
+        <Border Background="{DynamicResource ReaderSurface}" CornerRadius="13">
+            <Border.Effect><DropShadowEffect Color="#202030" BlurRadius="21" ShadowDepth="4" Opacity="0.38" /></Border.Effect>
+        </Border>
+        <Border CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource ReaderBorder}">
+            <DockPanel Margin="20,14,20,14">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,2">
+                    <Button DockPanel.Dock="Right" Content="×" FontSize="20" Width="30" Height="30" Padding="0"
+                            VerticalAlignment="Top" IsCancel="True" AutomationProperties.Name="{DynamicResource UiClose}" />
+                    <TextBlock DockPanel.Dock="Left" Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="24"
+                               Foreground="{DynamicResource ReaderAccent}" Margin="2,0,13,0" VerticalAlignment="Center" />
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource UiExportDocument}" FontSize="20" FontWeight="Bold" />
+                        <TextBlock Text="{DynamicResource UiExportDescription}" Style="{StaticResource ExportDetail}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Border Style="{StaticResource ExportDivider}" Margin="0,10" />
+                    <TextBlock x:Name="_validationTxt" Foreground="{DynamicResource ReaderError}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite" Margin="0,0,0,10" Visibility="Collapsed" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="{DynamicResource UiCancel}" IsCancel="True" MinWidth="83" MinHeight="30" Margin="0,0,8,0"
+                                Style="{StaticResource ReaderOutlineButton}" />
+                        <Button Content="{DynamicResource UiExport}" IsDefault="True" MinWidth="97" MinHeight="30" Click="OnConfirmActioned"
+                                Style="{StaticResource ReaderPrimaryButton}" />
+                    </StackPanel>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Border Style="{StaticResource ExportDivider}" />
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiExportFormat}" Width="100" FontWeight="SemiBold" Margin="0,7,0,0" />
+                            <UniformGrid Columns="2">
+                                <RadioButton x:Name="_pdfFormatBtn" GroupName="DocumentExportFormat" Style="{StaticResource ExportFormatCard}"
+                                             Margin="0,0,6,0" AutomationProperties.Name="PDF" Checked="OnFormatChangedActioned">
+                                    <StackPanel>
+                                        <TextBlock Text="PDF" FontWeight="Bold" />
+                                        <TextBlock Text="{DynamicResource UiPdfFormatHint}" Style="{StaticResource ExportDetail}" />
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="_htmlFormatBtn" GroupName="DocumentExportFormat" Style="{StaticResource ExportFormatCard}"
+                                             AutomationProperties.Name="HTML" Checked="OnFormatChangedActioned">
+                                    <StackPanel>
+                                        <TextBlock Text="HTML" FontWeight="Bold" />
+                                        <TextBlock Text="{DynamicResource UiHtmlFormatHint}" Style="{StaticResource ExportDetail}" />
+                                    </StackPanel>
+                                </RadioButton>
+                            </UniformGrid>
+                        </DockPanel>
+                        <Border Style="{StaticResource ExportDivider}" />
+                        <DockPanel Margin="0,0,0,8">
+                            <Label DockPanel.Dock="Left" Content="{DynamicResource UiFileName}" Target="{Binding ElementName=_fileNameInput}"
+                                   Width="100" Padding="0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource ReaderText}" />
+                            <TextBox x:Name="_fileNameInput" MinHeight="30" VerticalContentAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel>
+                            <Label DockPanel.Dock="Left" Content="{DynamicResource UiSaveLocation}" Target="{Binding ElementName=_folderInput}"
+                                   Width="100" Padding="0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource ReaderText}" />
+                            <Button DockPanel.Dock="Right" Content="{DynamicResource UiBrowse}" Margin="8,0,0,0" MinHeight="30"
+                                    Style="{StaticResource ReaderOutlineButton}" Click="OnBrowseFolderActioned" />
+                            <TextBox x:Name="_folderInput" MinHeight="30" VerticalContentAlignment="Center" />
+                        </DockPanel>
+                        <Border Style="{StaticResource ExportDivider}" />
+                        <CheckBox x:Name="_highlightCheck" Content="{DynamicResource UiKeepSyntaxHighlighting}" IsChecked="True" />
+                        <TextBlock Text="{DynamicResource UiKeepSyntaxHighlightingHint}" Style="{StaticResource ExportDetail}" Margin="24,2,0,0" />
+                        <Expander x:Name="_pdfOptionsPanel" Header="{DynamicResource UiPdfOptions}" Margin="0,10,0,0" Foreground="{DynamicResource ReaderMuted}">
+                            <StackPanel Margin="2,7,2,0" TextElement.Foreground="{DynamicResource ReaderText}">
+                                <Grid Margin="0,0,0,16">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="1.4*" /></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="40" /><RowDefinition Height="40" /><RowDefinition Height="40" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="{DynamicResource UiPaperSize}" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="_paperDrop" Grid.Column="1" Margin="0,4" SelectedIndex="0" AutomationProperties.Name="{DynamicResource UiPaperSize}">
+                                        <ComboBoxItem Content="A4" /><ComboBoxItem Content="Letter" />
+                                    </ComboBox>
+                                    <TextBlock Grid.Row="1" Text="{DynamicResource UiPageOrientation}" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="_orientationDrop" Grid.Row="1" Grid.Column="1" Margin="0,4" SelectedIndex="0" AutomationProperties.Name="{DynamicResource UiPageOrientation}">
+                                        <ComboBoxItem Content="{DynamicResource UiPortrait}" /><ComboBoxItem Content="{DynamicResource UiLandscape}" />
+                                    </ComboBox>
+                                    <TextBlock Grid.Row="2" Text="{DynamicResource UiDocumentStyle}" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="_styleDrop" Grid.Row="2" Grid.Column="1" Margin="0,4" AutomationProperties.Name="{DynamicResource UiDocumentStyle}">
+                                        <ComboBoxItem Content="Clean" /><ComboBoxItem Content="Developer" /><ComboBoxItem Content="Paper" />
+                                    </ComboBox>
+                                </Grid>
+                                <TextBlock Text="{DynamicResource UiPageMargins}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <UniformGrid Columns="4" Margin="0,0,0,14">
+                                    <StackPanel Margin="0,0,8,0">
+                                        <TextBlock Text="{DynamicResource UiTop}" />
+                                        <TextBox x:Name="_topInput" Text="15" Margin="0,4,0,0" AutomationProperties.Name="{DynamicResource UiTopMargin}" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,8,0">
+                                        <TextBlock Text="{DynamicResource UiRight}" />
+                                        <TextBox x:Name="_rightInput" Text="15" Margin="0,4,0,0" AutomationProperties.Name="{DynamicResource UiRightMargin}" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,8,0">
+                                        <TextBlock Text="{DynamicResource UiBottom}" />
+                                        <TextBox x:Name="_bottomInput" Text="15" Margin="0,4,0,0" AutomationProperties.Name="{DynamicResource UiBottomMargin}" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource UiLeft}" />
+                                        <TextBox x:Name="_leftInput" Text="15" Margin="0,4,0,0" AutomationProperties.Name="{DynamicResource UiLeftMargin}" />
+                                    </StackPanel>
+                                </UniformGrid>
+                                <CheckBox x:Name="_pageNumbersCheck" Content="{DynamicResource UiShowPageNumbers}" />
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

@@ -8,11 +8,19 @@ namespace DocShelf.Desktop
 {
     internal static class LocalDocumentPaths
     {
-        public static bool IsMarkdown(string path)
+        private const string PLAIN_TEXT_EXTENSION = ".txt";
+
+        public static bool IsSupportedDocument(string path)
         {
             string extension = Path.GetExtension(path);
             return extension.Equals(".md", StringComparison.OrdinalIgnoreCase)
-                || extension.Equals(".markdown", StringComparison.OrdinalIgnoreCase);
+                || extension.Equals(".markdown", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(PLAIN_TEXT_EXTENSION, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsPlainText(string path)
+        {
+            return Path.GetExtension(path).Equals(PLAIN_TEXT_EXTENSION, StringComparison.OrdinalIgnoreCase);
         }
 
         public static bool IsWithin(string root, string path)
@@ -73,7 +81,7 @@ namespace DocShelf.Desktop
         {
             if (!IsWithin(root, path))
             {
-                throw new UnauthorizedAccessException("허용된 문서 경로 밖의 파일입니다.");
+                throw new UnauthorizedAccessException(AppText.Get("UiOutsideAllowedDocumentPath"));
             }
 
             string current = root;
@@ -95,7 +103,7 @@ namespace DocShelf.Desktop
         {
             if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
             {
-                throw new UnauthorizedAccessException("폴더 연결을 통한 문서 접근은 지원하지 않습니다.");
+                throw new UnauthorizedAccessException(AppText.Get("UiFolderLinksUnsupported"));
             }
         }
 
@@ -113,7 +121,7 @@ namespace DocShelf.Desktop
 
             if (length == 0 || length >= buffer.Capacity)
             {
-                throw new UnauthorizedAccessException("열린 파일의 실제 위치를 확인할 수 없습니다.");
+                throw new UnauthorizedAccessException(AppText.Get("UiActualFileLocationUnknown"));
             }
 
             string finalPath = buffer.ToString();
@@ -128,7 +136,7 @@ namespace DocShelf.Desktop
 
             if (!IsWithin(root, finalPath))
             {
-                throw new UnauthorizedAccessException("열린 파일의 실제 위치가 허용 범위를 벗어납니다.");
+                throw new UnauthorizedAccessException(AppText.Get("UiOpenedFileOutsideAllowedPath"));
             }
         }
 

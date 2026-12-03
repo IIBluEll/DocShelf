@@ -76,4 +76,20 @@ Markdown 원본과 이미지는 기존 경로에서 읽습니다. 설정과 Work
 - macOS·Linux 및 Android·iOS 앱
 - 플러그인 시스템
 
-소스는 공개 GitHub 저장소에서 관리하며 Windows 앱은 GitHub Releases로 배포합니다. 라이선스 후보는 MIT입니다.
+소스는 공개 GitHub 저장소에서 관리하며 Windows 앱은 GitHub Releases로 배포합니다. DocShelf는 [MIT 라이선스](LICENSE)로 배포합니다.
+
+## Windows 설치 프로그램
+
+Windows x64용 설치 파일에는 .NET 9 데스크톱 런타임이 포함됩니다. 설치 시 WebView2 Runtime이 없으면 Microsoft 부트스트래퍼로 설치하므로 이 경우 인터넷 연결이 필요합니다. 인터넷에 연결할 수 없는 PC에는 Microsoft의 [Evergreen Standalone Installer](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)로 WebView2를 먼저 설치할 수 있습니다.
+
+설치 후 탐색기에서 `.md` 또는 `.markdown` 파일을 우클릭하고 **연결 프로그램 → DocShelf**를 선택합니다. 더블 클릭으로 열려면 Windows의 연결 프로그램 대화 상자에서 DocShelf를 기본 앱으로 선택합니다. Windows의 **설정 → 앱 → 설치된 앱**에서 DocShelf를 제거할 수 있으며, 읽던 문서와 `%LocalAppData%\DocShelf`에 저장된 설정은 다시 설치할 때 사용할 수 있습니다.
+
+### 설치 파일 빌드
+
+[Inno Setup 7](https://jrsoftware.org/inno-setup/downloads)과 .NET 9 SDK를 설치한 Windows PC에서 저장소 루트의 PowerShell로 실행합니다. `-Version`에는 배포할 버전을 입력합니다.
+
+```powershell
+.\installer\Build-Installer.ps1 -Version 0.1.0 -IsccPath 'C:\Program Files\Inno Setup 7\ISCC.exe'
+```
+
+`ISCC.exe`가 `PATH`에 있으면 `-IsccPath`를 생략할 수 있습니다. 미리 받은 Microsoft WebView2 Evergreen Bootstrapper는 `-WebView2BootstrapperPath`로 지정합니다. 빌드 후 `artifacts\installer`에서 `DocShelf-<버전>-win-x64-setup.exe`와 `.exe.sha256`을 확인하고 두 파일을 같은 버전의 GitHub Release에 첨부합니다.

@@ -1,45 +1,175 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Threading;
 
 namespace DocShelf.Desktop
 {
     public partial class MainWindow
     {
-        private const string PENDING_FOLDER = "폴더를 펼쳐 문서를 확인하세요.";
-        private readonly Dictionary<TreeViewItem, WorkspaceFolderState> WORKSPACE_FOLDERS = new();
-        private readonly DispatcherTimer WORKSPACE_REFRESH_TIMER = new() { Interval = TimeSpan.FromMilliseconds(250) };
+        private readonly Dictionary<string, WorkspaceSnapshot> WORKSPACE_SNAPSHOTS = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> PENDING_WORKSPACE_SCANS = new(StringComparer.OrdinalIgnoreCase);
+        private CancellationTokenSource? _workspaceScanCancellation;
         private bool _syncingWorkspaceTree;
 
-        private sealed class WorkspaceFolderState
+        private void RebuildWorkspaceTree(string? expandPath = null, bool refreshSnapshots = true)
         {
-            public FileSystemWatcher? Watcher { get; set; }
-            public bool IsLoading { get; set; }
-            public bool RefreshPending { get; set; }
-        }
-
-        private void RebuildWorkspaceTree(string? expandPath = null)
-        {
-            var roots = _workspacePaths.Select(path =>
-            {
-                string name = Path.GetFileName(path);
-                return new WorkspaceEntry(path, name.Length == 0 ? path : name, IsDirectory: true, IsRoot: true);
-            }).ToArray();
+            var roots = _workspaces.Select(workspace => new WorkspaceEntry(
+                workspace.Path, workspace.DisplayName, IsDirectory: true, IsRoot: true)).ToArray();
             SynchronizeWorkspaceItems(_workspaceTree.Items, roots);
 
             if (expandPath is not null && FindWorkspaceRoot(expandPath) is { } item)
             {
                 item.IsSelected = true;
                 item.IsExpanded = true;
-                EnsureWorkspaceFolderWatched(item);
             }
 
+            if (refreshSnapshots)
+            {
+                RefreshWorkspaceSnapshots();
+            }
+            RefreshHomeWorkspaces();
+            UpdateHomeDocumentLists();
             UpdateWorkspaceButtons();
+        }
+
+        private void RefreshWorkspaceSnapshots(bool refreshExisting = false)
+        {
+            if (_isClosed)
+            {
+                return;
+            }
+
+            string[] registeredPaths = _workspaces.Select(workspace => workspace.Path).ToArray();
+            var registered = registeredPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (string path in WORKSPACE_SNAPSHOTS.Keys.Where(path => !registered.Contains(path)).ToArray())
+            {
+                WORKSPACE_SNAPSHOTS.Remove(path);
+            }
+            PENDING_WORKSPACE_SCANS.RemoveWhere(path => !registered.Contains(path));
+            PENDING_WORKSPACE_SCANS.UnionWith(registeredPaths.Where(path => refreshExisting || !WORKSPACE_SNAPSHOTS.ContainsKey(path)));
+
+            _workspaceScanCancellation?.Cancel();
+            string[] paths = registeredPaths.Where(PENDING_WORKSPACE_SCANS.Contains).ToArray();
+            if (paths.Length > 0)
+            {
+                _ = LoadWorkspaceSnapshots_async(paths, _workspaceExclusions);
+            }
+        }
+
+        private async Task LoadWorkspaceSnapshots_async(string[] paths, IReadOnlySet<string> exclusions)
+        {
+            using var request = new CancellationTokenSource();
+            _workspaceScanCancellation = request;
+            UpdateWorkspaceButtons();
+
+            try
+            {
+                foreach (string path in paths)
+                {
+                    WorkspaceSnapshot snapshot = await Task.Run(() => WorkspaceStore.ScanDocuments(path, exclusions, request.Token), request.Token);
+                    request.Token.ThrowIfCancellationRequested();
+                    WORKSPACE_SNAPSHOTS[path] = snapshot;
+                    PENDING_WORKSPACE_SCANS.Remove(path);
+
+                    if (FindWorkspaceRoot(path) is { } root)
+                    {
+                        if (snapshot.SkippedFolders)
+                        {
+                            var warning = new TextBlock();
+                            warning.SetResourceReference(TextBlock.TextProperty, "UiWorkspaceFoldersSkipped");
+                            root.ToolTip = new StackPanel { Children = { new TextBlock { Text = path }, warning } };
+                        }
+                        else
+                        {
+                            root.ToolTip = path;
+                        }
+                        ApplyWorkspaceFolderSnapshot(root, path, snapshot);
+                    }
+                    if (_workspaceTree.SelectedItem is null)
+                    {
+                        SyncWorkspaceDocumentSelection();
+                    }
+                    UpdateHomeWorkspaceCount(path, snapshot);
+                }
+            }
+            catch (OperationCanceledException) when (request.IsCancellationRequested)
+            {
+            }
+            finally
+            {
+                if (_workspaceScanCancellation == request)
+                {
+                    _workspaceScanCancellation = null;
+                    if (!_isClosed)
+                    {
+                        UpdateWorkspaceButtons();
+                    }
+                }
+            }
+        }
+
+        private void SyncWorkspaceDocumentSelection()
+        {
+            if (_syncingWorkspaceTree)
+            {
+                return;
+            }
+
+            string? path = IsSettingsOrSupportOpen ? null : CurrentDocumentPath;
+            TreeViewItem? selectedItem = _workspaceTree.SelectedItem as TreeViewItem;
+            if (selectedItem?.Tag is WorkspaceEntry { IsDirectory: false } selected
+                && string.Equals(selected.Path, path, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            _syncingWorkspaceTree = true;
+            try
+            {
+                if (path is not null && GetWorkspaceFor(path) is { } root && FindWorkspaceRoot(root) is { } rootItem
+                    && FindVisibleWorkspaceDocument(rootItem, path) is { } document)
+                {
+                    document.IsSelected = true;
+                }
+                else if (selectedItem?.Tag is WorkspaceEntry { IsDirectory: false })
+                {
+                    selectedItem.IsSelected = false;
+                }
+            }
+            finally
+            {
+                _syncingWorkspaceTree = false;
+            }
+        }
+
+        private static TreeViewItem? FindVisibleWorkspaceDocument(TreeViewItem folder, string path)
+        {
+            if (!folder.IsExpanded)
+            {
+                return null;
+            }
+
+            foreach (TreeViewItem child in folder.Items.OfType<TreeViewItem>())
+            {
+                if (child.Tag is not WorkspaceEntry entry)
+                {
+                    continue;
+                }
+                if (entry.IsDirectory && LocalDocumentPaths.IsWithin(entry.Path, path))
+                {
+                    return FindVisibleWorkspaceDocument(child, path);
+                }
+                if (!entry.IsDirectory && string.Equals(entry.Path, path, StringComparison.OrdinalIgnoreCase))
+                {
+                    return child;
+                }
+            }
+
+            return null;
         }
 
         private TreeViewItem? FindWorkspaceRoot(string path)
@@ -48,14 +178,13 @@ namespace DocShelf.Desktop
                 && string.Equals(entry.Path, path, StringComparison.OrdinalIgnoreCase));
         }
 
-        private TreeViewItem CreateWorkspaceItem(WorkspaceEntry entry)
+        private TreeViewItem CreateWorkspaceItem(WorkspaceEntry entry, string root)
         {
-            var item = new TreeViewItem { Header = entry.Name, Tag = entry, ToolTip = entry.Path };
+            var item = new TreeViewItem { Header = entry.Name, Tag = entry, ToolTip = entry.Path, DataContext = root };
             if (entry.IsDirectory)
             {
-                item.Items.Add(PENDING_FOLDER);
+                item.Items.Add(CreateWorkspaceMessage(entry.IsRoot ? "UiScanningDocuments" : "UiExpandToSeeDocuments"));
                 item.Expanded += OnWorkspaceExpandedActioned;
-                item.Collapsed += OnWorkspaceCollapsedActioned;
             }
 
             return item;
@@ -63,165 +192,46 @@ namespace DocShelf.Desktop
 
         private void OnWorkspaceExpandedActioned(object sender, RoutedEventArgs eventArgs)
         {
-            if (sender is TreeViewItem item && eventArgs.OriginalSource == item)
+            if (!_syncingWorkspaceTree && sender is TreeViewItem { DataContext: string root } item && eventArgs.OriginalSource == item
+                && WORKSPACE_SNAPSHOTS.TryGetValue(root, out WorkspaceSnapshot? snapshot))
             {
-                EnsureWorkspaceFolderWatched(item);
+                ApplyWorkspaceFolderSnapshot(item, root, snapshot);
             }
         }
 
-        private void OnWorkspaceCollapsedActioned(object sender, RoutedEventArgs eventArgs)
+        private void ApplyWorkspaceFolderSnapshot(TreeViewItem item, string root, WorkspaceSnapshot snapshot)
         {
-            if (sender is TreeViewItem item && eventArgs.OriginalSource == item)
-            {
-                StopWorkspaceBranch(item);
-            }
-        }
-
-        private void EnsureWorkspaceFolderWatched(TreeViewItem item)
-        {
-            if (_isClosed || !item.IsExpanded || item.Tag is not WorkspaceEntry { IsDirectory: true }
-                || WORKSPACE_FOLDERS.ContainsKey(item))
+            if (!item.IsExpanded || item.Tag is not WorkspaceEntry entry)
             {
                 return;
             }
 
-            var state = new WorkspaceFolderState();
-            WORKSPACE_FOLDERS.Add(item, state);
-            if (item.Items.Count == 1 && item.Items[0] is string)
+            IReadOnlyList<WorkspaceEntry> children = snapshot.Folders.GetValueOrDefault(entry.Path) ?? Array.Empty<WorkspaceEntry>();
+            SynchronizeWorkspaceItems(item.Items, children, root);
+            if (children.Count == 0)
             {
-                item.Items[0] = "폴더 읽는 중…";
-            }
-            _ = RefreshWorkspaceFolder_async(item, state);
-        }
-
-        private void StartWorkspaceWatcher(TreeViewItem item, WorkspaceFolderState state, string path)
-        {
-            FileSystemWatcher? watcher = null;
-            try
-            {
-                watcher = new FileSystemWatcher(path) { NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName };
-                watcher.Created += (sender, _) => OnWorkspaceWatchedActioned(item, state, sender);
-                watcher.Deleted += (sender, _) => OnWorkspaceWatchedActioned(item, state, sender);
-                watcher.Renamed += (sender, _) => OnWorkspaceWatchedActioned(item, state, sender);
-                watcher.Error += (sender, _) => OnWorkspaceWatchedActioned(item, state, sender, restart: true);
-                state.Watcher = watcher;
-                watcher.EnableRaisingEvents = true;
-                item.ToolTip = path;
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
-            {
-                watcher?.Dispose();
-                state.Watcher = null;
-                item.ToolTip = $"{path}\n자동 갱신을 사용할 수 없습니다. 새로고침으로 목록을 갱신할 수 있습니다.";
-            }
-        }
-
-        private void OnWorkspaceWatchedActioned(TreeViewItem item, WorkspaceFolderState state, object sender, bool restart = false)
-        {
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
-            {
-                if (_isClosed || !WORKSPACE_FOLDERS.TryGetValue(item, out WorkspaceFolderState? current)
-                    || current != state || !ReferenceEquals(state.Watcher, sender))
-                {
-                    return;
-                }
-
-                if (restart)
-                {
-                    state.Watcher?.Dispose();
-                    state.Watcher = null;
-                }
-
-                state.RefreshPending = true;
-                WORKSPACE_REFRESH_TIMER.Start();
-            }));
-        }
-
-        private void OnWorkspaceRefreshTimerActioned(object? sender, EventArgs eventArgs)
-        {
-            WORKSPACE_REFRESH_TIMER.Stop();
-            foreach (var (item, state) in WORKSPACE_FOLDERS.ToArray())
-            {
-                if (state.RefreshPending && !state.IsLoading)
-                {
-                    _ = RefreshWorkspaceFolder_async(item, state);
-                }
-            }
-        }
-
-        private void RefreshVisibleWorkspaceFolders()
-        {
-            foreach (WorkspaceFolderState state in WORKSPACE_FOLDERS.Values)
-            {
-                state.RefreshPending = true;
-            }
-            WORKSPACE_REFRESH_TIMER.Start();
-        }
-
-        private async Task RefreshWorkspaceFolder_async(TreeViewItem item, WorkspaceFolderState state)
-        {
-            if (_isClosed || item.Tag is not WorkspaceEntry { IsDirectory: true } entry || GetWorkspaceFor(entry.Path) is not { } root
-                || !WORKSPACE_FOLDERS.TryGetValue(item, out WorkspaceFolderState? current) || current != state)
-            {
+                item.Items.Add(CreateWorkspaceMessage(snapshot.SkippedFolders ? "UiWorkspaceFoldersSkipped" : "UiNoSupportedDocuments"));
                 return;
             }
 
-            state.IsLoading = true;
-            state.RefreshPending = false;
-            IReadOnlySet<string> exclusions = _workspaceExclusions;
-            try
+            foreach (TreeViewItem expanded in item.Items.OfType<TreeViewItem>().Where(child => child.IsExpanded))
             {
-                if (state.Watcher is null)
-                {
-                    LocalDocumentPaths.EnsureWithinRoot(entry.Path, root);
-                    StartWorkspaceWatcher(item, state, entry.Path);
-                }
-
-                IReadOnlyList<WorkspaceEntry> children = await Task.Run(() => WorkspaceStore.ListChildren(entry.Path, root, exclusions));
-                if (_isClosed || !WORKSPACE_FOLDERS.TryGetValue(item, out current) || current != state)
-                {
-                    return;
-                }
-
-                if (!ReferenceEquals(exclusions, _workspaceExclusions))
-                {
-                    state.RefreshPending = true;
-                    return;
-                }
-
-                SynchronizeWorkspaceItems(item.Items, children);
-                if (children.Count == 0)
-                {
-                    item.Items.Add("표시할 폴더나 문서가 없습니다.");
-                }
-
-                foreach (TreeViewItem child in item.Items.OfType<TreeViewItem>())
-                {
-                    EnsureWorkspaceFolderWatched(child);
-                }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                if (!_isClosed && WORKSPACE_FOLDERS.TryGetValue(item, out current) && current == state)
-                {
-                    SynchronizeWorkspaceItems(item.Items, Array.Empty<WorkspaceEntry>());
-                    item.Items.Add("이 폴더를 읽을 수 없습니다.");
-                }
-            }
-            finally
-            {
-                state.IsLoading = false;
-                if (!_isClosed && state.RefreshPending && WORKSPACE_FOLDERS.TryGetValue(item, out current) && current == state)
-                {
-                    WORKSPACE_REFRESH_TIMER.Start();
-                }
+                ApplyWorkspaceFolderSnapshot(expanded, root, snapshot);
             }
         }
 
-        private void SynchronizeWorkspaceItems(ItemCollection items, IReadOnlyList<WorkspaceEntry> entries)
+        private static TreeViewItem CreateWorkspaceMessage(string resourceKey)
+        {
+            var item = new TreeViewItem { Focusable = false, IsHitTestVisible = false };
+            item.SetResourceReference(HeaderedItemsControl.HeaderProperty, resourceKey);
+            return item;
+        }
+
+        private void SynchronizeWorkspaceItems(ItemCollection items, IReadOnlyList<WorkspaceEntry> entries, string? root = null)
         {
             var paths = entries.Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal);
             var existing = new Dictionary<string, TreeViewItem>(StringComparer.Ordinal);
+            bool wasSyncing = _syncingWorkspaceTree;
             _syncingWorkspaceTree = true;
             try
             {
@@ -234,7 +244,6 @@ namespace DocShelf.Desktop
                             existing[entry.Path] = child;
                             continue;
                         }
-                        StopWorkspaceBranch(child);
                     }
                     items.RemoveAt(index);
                 }
@@ -245,6 +254,11 @@ namespace DocShelf.Desktop
                     if (existing.TryGetValue(entry.Path, out TreeViewItem? item) && item.Tag is WorkspaceEntry previous
                         && previous.IsDirectory == entry.IsDirectory)
                     {
+                        if (!string.Equals(previous.Name, entry.Name, StringComparison.Ordinal))
+                        {
+                            item.Header = entry.Name;
+                            item.Tag = entry;
+                        }
                         int oldIndex = items.IndexOf(item);
                         if (oldIndex == index)
                         {
@@ -256,41 +270,17 @@ namespace DocShelf.Desktop
                     {
                         if (item is not null)
                         {
-                            StopWorkspaceBranch(item);
                             items.Remove(item);
                         }
-                        item = CreateWorkspaceItem(entry);
+                        item = CreateWorkspaceItem(entry, root ?? entry.Path);
                     }
                     items.Insert(index, item);
                 }
             }
             finally
             {
-                _syncingWorkspaceTree = false;
+                _syncingWorkspaceTree = wasSyncing;
             }
-        }
-
-        private void StopWorkspaceBranch(TreeViewItem item)
-        {
-            if (WORKSPACE_FOLDERS.Remove(item, out WorkspaceFolderState? state))
-            {
-                state.Watcher?.Dispose();
-            }
-
-            foreach (TreeViewItem child in item.Items.OfType<TreeViewItem>())
-            {
-                StopWorkspaceBranch(child);
-            }
-        }
-
-        private void StopWorkspaceWatchers()
-        {
-            WORKSPACE_REFRESH_TIMER.Stop();
-            foreach (WorkspaceFolderState state in WORKSPACE_FOLDERS.Values)
-            {
-                state.Watcher?.Dispose();
-            }
-            WORKSPACE_FOLDERS.Clear();
         }
     }
 }
