@@ -5,6 +5,7 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="DocShelf" Width="1200" Height="760" MinWidth="740" MinHeight="440"
+        Icon="pack://application:,,,/Assets/DocShelf.ico"
         Background="{DynamicResource ReaderChrome}" Foreground="{DynamicResource ReaderText}" FontFamily="Segoe UI, Malgun Gothic" UseLayoutRounding="True"
         FontSize="14" Loaded="OnWindowLoadedActioned" PreviewKeyDown="OnWindowKeyDownActioned">
     <shell:WindowChrome.WindowChrome>
@@ -170,7 +171,8 @@
         </DockPanel.Style>
         <DockPanel DockPanel.Dock="Top" Height="44" Background="{DynamicResource ReaderChrome}" LastChildFill="False">
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="15,0" VerticalAlignment="Center">
-                <Path Width="22" Height="20" Style="{StaticResource BookIcon}" />
+                <Image Width="22" Height="22" VerticalAlignment="Center" Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock Text="DocShelf" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" Margin="9,0,0,0" />
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
@@ -484,7 +486,9 @@
                     <ScrollViewer x:Name="_welcomePanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel MaxWidth="1400" Margin="28,35,28,30">
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                <Path Width="36" Height="32" Style="{StaticResource BookIcon}" Margin="0,0,13,0" />
+                                <Image Width="36" Height="36" Margin="0,0,13,0" VerticalAlignment="Center"
+                                       Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
                                 <TextBlock Text="DocShelf" FontSize="34" FontWeight="Bold" VerticalAlignment="Center" />
                             </StackPanel>
                             <TextBlock Text="{DynamicResource UiHomeIntro}"
