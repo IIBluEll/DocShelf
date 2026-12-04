@@ -103,7 +103,14 @@ namespace DocShelf.Desktop
             {
                 foreach (string path in paths)
                 {
-                    WorkspaceSnapshot snapshot = await Task.Run(() => WorkspaceStore.ScanDocuments(path, exclusions, request.Token), request.Token);
+                    WorkspaceSnapshot snapshot = await Task.Run(async () =>
+                    {
+                        WorkspaceSnapshot scanned = WorkspaceStore.ScanDocuments(path, exclusions, request.Token);
+                        IEnumerable<string> documents = scanned.Folders.Values.SelectMany(entries => entries)
+                            .Where(entry => !entry.IsDirectory).Select(entry => entry.Path);
+                        await InitializeDocumentBaselines_async(documents, path, request.Token);
+                        return scanned;
+                    }, request.Token);
                     request.Token.ThrowIfCancellationRequested();
                     WORKSPACE_SNAPSHOTS[path] = snapshot;
                     PENDING_WORKSPACE_SCANS.Remove(path);
@@ -230,6 +237,8 @@ namespace DocShelf.Desktop
                 var remove = new MenuItem { CommandParameter = entry.Path };
                 remove.SetResourceReference(MenuItem.HeaderProperty, "UiRemoveWorkspace");
                 remove.Click += OnRemoveWorkspaceActioned;
+                // Filter bubbled requests before Avalonia attaches its menu handler.
+                item.ContextRequested += OnWorkspaceRootContextRequestedActioned;
                 item.ContextMenu = new ContextMenu { ItemsSource = new Control[] { rename, exclusions, new Separator(), remove } };
             }
 
@@ -245,6 +254,14 @@ namespace DocShelf.Desktop
             }
 
             return item;
+        }
+
+        private static void OnWorkspaceRootContextRequestedActioned(object? sender, ContextRequestedEventArgs eventArgs)
+        {
+            if (eventArgs.Source is not Visual source || !ReferenceEquals(source.FindAncestorOfType<TreeViewItem>(includeSelf: true), sender))
+            {
+                eventArgs.Handled = true;
+            }
         }
 
         private void UpdateWorkspaceDocumentBadge(string path)

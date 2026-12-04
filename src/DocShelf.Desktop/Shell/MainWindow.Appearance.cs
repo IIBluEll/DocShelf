@@ -143,6 +143,7 @@ namespace DocShelf.Desktop
                 ResetWorkspaceSearchResults();
                 UpdateHomeDocumentLists();
                 UpdateDocumentUpdateNotice();
+                UpdateOpenReviewText();
             }
 
             if (previous.ShowToc != settings.ShowToc)
@@ -344,9 +345,11 @@ namespace DocShelf.Desktop
         private void UpdateMaximizeButton()
         {
             bool maximized = WindowState == WindowState.Maximized;
-            _maximizeWindowBtn.Content = maximized ? "❐" : "□";
-            _maximizeWindowBtn.SetResourceReference(Avalonia.Automation.AutomationProperties.NameProperty,
-                maximized ? "UiRestoreWindow" : "UiMaximize");
+            string label = maximized ? "UiRestoreWindow" : "UiMaximize";
+            _maximizeWindowIcon.SetResourceReference(Avalonia.Controls.Shapes.Path.DataProperty,
+                maximized ? "ReaderIconRestoreWindow" : "ReaderIconMaximizeWindow");
+            _maximizeWindowBtn.SetResourceReference(Avalonia.Automation.AutomationProperties.NameProperty, label);
+            _maximizeWindowBtn.SetResourceReference(ToolTip.TipProperty, label);
         }
 
     }

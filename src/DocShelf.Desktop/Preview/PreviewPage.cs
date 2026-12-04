@@ -21,6 +21,8 @@ namespace DocShelf.Desktop
         public READING_MODE Mode { get; }
         public string EncodingName { get; }
         public bool IsPlainText { get; }
+        public string SourceText { get; }
+        public long? DocumentUpdateRevision { get; }
         public DocumentAppearance Appearance { get; }
         public IReadOnlyList<TocItem> Headings { get; }
         public IReadOnlyList<PreviewImage> Images => IMAGES;
@@ -29,7 +31,7 @@ namespace DocShelf.Desktop
         public string Html { get; }
 
         public PreviewPage(string text, string documentPath, string allowedRoot, ReadingPosition position, READING_MODE mode,
-            DocumentAppearance appearance, string encodingName)
+            DocumentAppearance appearance, string encodingName, long? documentUpdateRevision)
         {
             DocumentPath = documentPath;
             AllowedRoot = allowedRoot;
@@ -37,6 +39,8 @@ namespace DocShelf.Desktop
             EncodingName = encodingName;
             Appearance = appearance;
             IsPlainText = LocalDocumentPaths.IsPlainText(documentPath);
+            SourceText = text;
+            DocumentUpdateRevision = documentUpdateRevision;
             if (IsPlainText)
             {
                 Headings = Array.Empty<TocItem>();

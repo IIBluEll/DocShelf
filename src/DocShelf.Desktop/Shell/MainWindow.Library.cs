@@ -112,6 +112,20 @@ namespace DocShelf.Desktop
             SynchronizeDocumentUpdateWatchers();
             SaveDocumentLibrary();
             await RemoveMissingDocuments_async();
+            if (_isClosed)
+            {
+                return;
+            }
+
+            string[] standalonePaths = STANDALONE_DOCUMENTS.Select(entry => entry.Path).ToArray();
+            var token = LIBRARY_BASELINE_CANCELLATION.Token;
+            try
+            {
+                await Task.Run(() => InitializeDocumentBaselines_async(standalonePaths, workspaceRoot: null, token), token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+            }
         }
 
         private static DocumentLibraryEntry[]? LoadDocumentList(DocumentLibraryStore store, out bool exists)

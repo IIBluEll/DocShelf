@@ -4,6 +4,7 @@ DocShelf Markdown 앱에 로컬 이미지와 문서 링크, Mermaid와 코드 �
 
 ## 1. 먼저 실행해 보기
 
+
 1. Visual Studio에서 `DocShelf.sln`을 열어 `DocShelf.Desktop`을 실행합니다. 명령행에서는 `dotnet run --project src/DocShelf.Desktop`을 사용할 수 있습니다.
 2. **Markdown 열기…**에서 [기획서 v2.0](DocShelf_기획서_v2.0.md)을 엽니다. 본문에 화면 시안 이미지와 Mermaid 다이어그램이 나오고, 오른쪽에 제목 목록이 표시됩니다.
 3. 리포지토리처럼 여러 문서가 있는 폴더는 왼쪽의 **폴더 등록…**에서 Workspace로 등록합니다. 폴더를 펼친 뒤 Markdown 파일을 누르면 가운데에 문서가 열립니다. 트리에 새로 추가된 문서를 확인하려면 왼쪽의 **새로고침**을 누릅니다.

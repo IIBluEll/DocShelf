@@ -116,6 +116,7 @@ namespace DocShelf.Desktop
             _loadCancellation = request;
             CancellationToken token = request.Token;
             string path = tab.Path;
+            long? documentUpdateRevision = GetDocumentUpdateRevision(path);
             string? readBoundary = tab.ReadBoundary;
             READING_MODE mode = tab.Mode;
             string allowedRoot = GetPreviewRoot(tab);
@@ -134,7 +135,7 @@ namespace DocShelf.Desktop
                 }
 
                 DocumentAppearance appearance = GetDocumentAppearance();
-                PreviewPage page = await Task.Run(() => new PreviewPage(text, path, allowedRoot, position, mode, appearance, encodingName), token);
+                PreviewPage page = await Task.Run(() => new PreviewPage(text, path, allowedRoot, position, mode, appearance, encodingName, documentUpdateRevision), token);
                 token.ThrowIfCancellationRequested();
 
                 tab.Position = position;
@@ -142,6 +143,7 @@ namespace DocShelf.Desktop
                 _displayedPage = page;
                 _findDocumentBtn.IsEnabled = false;
                 _toggleFavoriteBtn.IsEnabled = false;
+                UpdateDocumentReviewControls();
                 UpdateExportControls();
                 UpdateDocumentInfo();
                 SetDocumentOutline(page);
@@ -155,6 +157,7 @@ namespace DocShelf.Desktop
             {
                 if (!token.IsCancellationRequested)
                 {
+                    _requestedReviewPath = null;
                     if (exception is FileNotFoundException or DirectoryNotFoundException)
                     {
                         if (_recordRecentOnReady)
@@ -299,6 +302,11 @@ namespace DocShelf.Desktop
 
         private void ScheduleRefresh()
         {
+            if (IsDocumentReviewOpen)
+            {
+                return;
+            }
+
             _loadCancellation?.Cancel();
             RELOAD_TIMER.Stop();
             RELOAD_TIMER.Start();
@@ -322,6 +330,11 @@ namespace DocShelf.Desktop
         private Task RefreshDocument_async()
         {
             RELOAD_TIMER.Stop();
+            if (IsDocumentReviewOpen)
+            {
+                return Task.CompletedTask;
+            }
+
             if (_watcher is null && CurrentDocumentPath is { } path)
             {
                 StartWatching(path);
@@ -337,7 +350,7 @@ namespace DocShelf.Desktop
 
         private async Task OpenDocumentFind_async(string findTerm = "")
         {
-            if (_isClosed || IsSettingsOrSupportOpen || _readyPage is not { } page || _activeDocumentTab is not { } tab)
+            if (_isClosed || IsSettingsOrSupportOpen || IsDocumentReviewOpen || _readyPage is not { } page || _activeDocumentTab is not { } tab)
             {
                 return;
             }
@@ -380,9 +393,9 @@ namespace DocShelf.Desktop
 
             _readyPage = page;
             tab.HasRendered = true;
-            ConfirmDocumentUpdate(tab.Path);
+            ConfirmVisibleDocumentUpdate();
             UpdateOutlineSelection(tab.Position);
-            _findDocumentBtn.IsEnabled = !IsSettingsOrSupportOpen;
+            _findDocumentBtn.IsEnabled = !IsSettingsOrSupportOpen && !IsDocumentReviewOpen;
             UpdateExportControls();
             UpdateDocumentStatus();
             if (page.Appearance != GetDocumentAppearance())
@@ -395,6 +408,7 @@ namespace DocShelf.Desktop
                 RecordDocumentOpened(tab);
             }
             UpdateDocumentLibraryControls();
+            _ = ReadDocumentReview_async(page);
 
             string? findTerm = _pendingFindTerm;
             _pendingFindTerm = null;
@@ -424,13 +438,14 @@ namespace DocShelf.Desktop
         {
             if (page == _displayedPage && page.DocumentPath == CurrentDocumentPath)
             {
+                _requestedReviewPath = null;
                 SetDocumentStatus(AppText.Format("UiPreviewError", Path.GetFileName(page.DocumentPath)));
             }
         }
 
         private async void OnLinkActivatedActioned(PreviewPage page, PreviewLink link)
         {
-            if (page != _readyPage || _activeDocumentTab is not { } tab || tab.Path != page.DocumentPath)
+            if (IsDocumentReviewOpen || page != _readyPage || _activeDocumentTab is not { } tab || tab.Path != page.DocumentPath)
             {
                 return;
             }
@@ -465,7 +480,7 @@ namespace DocShelf.Desktop
 
         private void OnPositionChangedActioned(PreviewPage page, ReadingPosition position, double pixelRatio)
         {
-            if (page != _readyPage || _activeDocumentTab is not { } tab || tab.Path != page.DocumentPath)
+            if (IsDocumentReviewOpen || page != _readyPage || _activeDocumentTab is not { } tab || tab.Path != page.DocumentPath)
             {
                 return;
             }
@@ -507,6 +522,8 @@ namespace DocShelf.Desktop
             _documentExportCancellation?.Cancel();
             _workspaceSearchCancellation?.Cancel();
             _workspaceScanCancellation?.Cancel();
+            LIBRARY_BASELINE_CANCELLATION.Cancel();
+            LIBRARY_BASELINE_CANCELLATION.Dispose();
             _loadCancellation?.Cancel();
             RELOAD_TIMER.Stop();
             _watcher?.Dispose();

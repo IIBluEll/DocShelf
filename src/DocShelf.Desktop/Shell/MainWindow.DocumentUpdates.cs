@@ -21,7 +21,6 @@ namespace DocShelf.Desktop
         private readonly DispatcherTimer DOCUMENT_UPDATE_NOTICE_TIMER = new() { Interval = TimeSpan.FromSeconds(7) };
         private long _documentUpdateSequence;
         private bool _checkMissingDocuments;
-        private (string Path, long Revision)? _documentUpdateBeingOpened;
         private string[] _documentUpdateNoticePaths = Array.Empty<string>();
 
         private void InitializeDocumentUpdates()
@@ -119,6 +118,11 @@ namespace DocShelf.Desktop
                 if (known && eventArgs.ChangeType != WatcherChangeTypes.Deleted)
                 {
                     PENDING_DOCUMENT_UPDATES[path] = ++_documentUpdateSequence;
+                    if (string.Equals(path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase) && !IsSettingsOrSupportOpen)
+                    {
+                        // Ensure the visible reload includes the revision recorded by this watcher.
+                        ScheduleRefresh();
+                    }
                 }
                 bool relevantStructure = false;
                 if (canChangeStructure)
@@ -275,25 +279,25 @@ namespace DocShelf.Desktop
             }
         }
 
-        private void BeginDocumentUpdateConfirmation(string path)
+        private long? GetDocumentUpdateRevision(string path)
         {
-            _documentUpdateBeingOpened = PENDING_DOCUMENT_UPDATES.TryGetValue(path, out long revision)
-                || UNREAD_DOCUMENT_UPDATES.TryGetValue(path, out revision) ? (path, revision) : null;
+            return PENDING_DOCUMENT_UPDATES.TryGetValue(path, out long revision)
+                || UNREAD_DOCUMENT_UPDATES.TryGetValue(path, out revision) ? revision : null;
         }
 
-        private void ConfirmDocumentUpdate(string path)
+        private void ConfirmVisibleDocumentUpdate()
         {
-            if (_documentUpdateBeingOpened is not { } opening || !string.Equals(opening.Path, path, StringComparison.OrdinalIgnoreCase))
+            if (IsSettingsOrSupportOpen || IsDocumentReviewOpen || _readyPage is not { DocumentUpdateRevision: long revision } page)
             {
                 return;
             }
 
-            _documentUpdateBeingOpened = null;
-            if (PENDING_DOCUMENT_UPDATES.TryGetValue(path, out long pendingRevision) && pendingRevision <= opening.Revision)
+            string path = page.DocumentPath;
+            if (PENDING_DOCUMENT_UPDATES.TryGetValue(path, out long pendingRevision) && pendingRevision <= revision)
             {
                 PENDING_DOCUMENT_UPDATES.Remove(path);
             }
-            if (UNREAD_DOCUMENT_UPDATES.TryGetValue(path, out long unreadRevision) && unreadRevision <= opening.Revision)
+            if (UNREAD_DOCUMENT_UPDATES.TryGetValue(path, out long unreadRevision) && unreadRevision <= revision)
             {
                 UNREAD_DOCUMENT_UPDATES.Remove(path);
                 UpdateWorkspaceDocumentBadge(path);
@@ -346,8 +350,14 @@ namespace DocShelf.Desktop
                     return;
                 }
 
+                _requestedReviewPath = path;
                 if (string.Equals(path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase))
                 {
+                    if (IsDocumentReviewOpen)
+                    {
+                        ClearOpenDocumentReview();
+                        UpdateDocumentControls();
+                    }
                     await ConfirmActiveDocumentUpdate_async();
                 }
                 else if (FindDocumentTab(path) is { } tab)
@@ -368,13 +378,12 @@ namespace DocShelf.Desktop
         private Task ConfirmActiveDocumentUpdate_async()
         {
             CloseSettingsOrSupport();
-            if (CurrentDocumentPath is not { } path
+            if (IsDocumentReviewOpen || CurrentDocumentPath is not { } path
                 || (!UNREAD_DOCUMENT_UPDATES.ContainsKey(path) && !PENDING_DOCUMENT_UPDATES.ContainsKey(path)))
             {
                 return Task.CompletedTask;
             }
 
-            BeginDocumentUpdateConfirmation(path);
             return RefreshDocument_async();
         }
     }

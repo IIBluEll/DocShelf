@@ -11,12 +11,21 @@
     </Window.Resources>
     <DockPanel>
         <Grid DockPanel.Dock="Top" Height="44" ColumnDefinitions="*,Auto,Auto,Auto" Background="{DynamicResource ReaderChrome}">
-            <Border Background="Transparent" PointerPressed="OnTitleBarPointerPressedActioned">
-                <StackPanel Orientation="Horizontal" Margin="15,0" VerticalAlignment="Center">
-                    <Image Width="22" Height="22" VerticalAlignment="Center" Source="avares://DocShelf.Desktop/Assets/DocShelf.png" />
-                    <TextBlock Text="DocShelf" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" Margin="9,0,0,0" />
-                </StackPanel>
-            </Border>
+            <DockPanel>
+                <Button x:Name="_workspaceSidebarToggleBtn" DockPanel.Dock="Left" Width="40" Height="36" Margin="8,0,0,0"
+                        Padding="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                        AutomationProperties.Name="{DynamicResource UiCollapseWorkspaces}" ToolTip.Tip="{DynamicResource UiCollapseWorkspaces}"
+                        Click="OnToggleWorkspaceSidebarActioned">
+                    <Path Classes="ReaderIcon" Width="22" Height="17" Stroke="{DynamicResource ReaderAccent}" StrokeThickness="1.6"
+                          Data="M 2,3 H 18 V 15 H 2 Z M 7,3 V 15" />
+                </Button>
+                <Border Background="Transparent" PointerPressed="OnTitleBarPointerPressedActioned">
+                    <StackPanel Orientation="Horizontal" Margin="9,0,15,0" VerticalAlignment="Center">
+                        <Image Width="22" Height="22" VerticalAlignment="Center" Source="avares://DocShelf.Desktop/Assets/DocShelf.png" />
+                        <TextBlock Text="DocShelf" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" Margin="9,0,0,0" />
+                    </StackPanel>
+                </Border>
+            </DockPanel>
             <Button x:Name="_documentUpdateNoticeBtn" Grid.Column="1" Margin="0,0,8,0" Padding="10,4" MaxWidth="320"
                     VerticalAlignment="Center" Background="{DynamicResource ReaderSelected}" IsVisible="False" Click="OnOpenDocumentUpdateActioned">
                 <DockPanel>
@@ -26,7 +35,10 @@
             </Button>
             <Border Grid.Column="2" Margin="0,0,4,0">
                 <Menu Background="Transparent" VerticalAlignment="Center">
-                    <MenuItem Header="⋯" FontSize="18" Padding="10,4" AutomationProperties.Name="{DynamicResource UiMoreMenu}">
+                    <MenuItem Padding="10,4" AutomationProperties.Name="{DynamicResource UiMoreMenu}">
+                        <MenuItem.Header>
+                            <TextBlock Text="⋯" FontSize="22" Foreground="{DynamicResource ReaderAccent}" />
+                        </MenuItem.Header>
                         <MenuItem Header="{DynamicResource UiFileMenu}" FontSize="13">
                             <MenuItem Header="{DynamicResource UiOpenDocumentMenu}" InputGesture="{DynamicResource OpenFileGesture}" Click="OnOpenFileActioned" />
                             <MenuItem Header="{DynamicResource UiAddWorkspaceMenu}" Click="OnAddWorkspaceActioned" />
@@ -36,7 +48,7 @@
                         </MenuItem>
                         <MenuItem Header="{DynamicResource UiViewMenu}" FontSize="13">
                             <MenuItem x:Name="_reloadMenuItem" Header="{DynamicResource UiReloadDocument}" InputGesture="F5" IsEnabled="False" Click="OnReloadActioned" />
-                            <MenuItem x:Name="_toggleWorkspaceSidebarBtn" Header="{DynamicResource UiCollapseWorkspaces}" InputGesture="{DynamicResource ToggleWorkspaceGesture}" Click="OnToggleWorkspaceSidebarActioned" />
+                            <MenuItem x:Name="_toggleWorkspaceSidebarMenuItem" Header="{DynamicResource UiCollapseWorkspaces}" InputGesture="{DynamicResource ToggleWorkspaceGesture}" Click="OnToggleWorkspaceSidebarActioned" />
                             <MenuItem x:Name="_toggleTocSidebarBtn" Header="{DynamicResource UiCollapseOutline}" Click="OnToggleTocSidebarActioned" />
                             <MenuItem x:Name="_findDocumentBtn" Header="{DynamicResource UiFindDocument}" InputGesture="{DynamicResource FindDocumentGesture}" IsEnabled="False" Click="OnFindDocumentActioned" />
                         </MenuItem>
@@ -49,12 +61,18 @@
                 </Menu>
             </Border>
             <StackPanel Grid.Column="3" Orientation="Horizontal">
-                <Button Content="─" Width="40" Classes="CaptionButton" AutomationProperties.Name="{DynamicResource UiMinimize}"
-                        Click="OnMinimizeWindowActioned" />
-                <Button x:Name="_maximizeWindowBtn" Content="□" Width="40" Classes="CaptionButton"
-                        AutomationProperties.Name="{DynamicResource UiMaximize}" Click="OnMaximizeWindowActioned" />
-                <Button Content="×" Width="44" FontSize="19" Classes="CaptionButton CloseCaption"
-                        AutomationProperties.Name="{DynamicResource UiClose}" Click="OnCloseWindowActioned" />
+                <Button Classes="CaptionButton" AutomationProperties.Name="{DynamicResource UiMinimize}"
+                        ToolTip.Tip="{DynamicResource UiMinimize}" Click="OnMinimizeWindowActioned">
+                    <Border Width="13" Height="1.5" CornerRadius="1" Background="{DynamicResource ReaderAccent}" />
+                </Button>
+                <Button x:Name="_maximizeWindowBtn" Classes="CaptionButton" AutomationProperties.Name="{DynamicResource UiMaximize}"
+                        ToolTip.Tip="{DynamicResource UiMaximize}" Click="OnMaximizeWindowActioned">
+                    <Path x:Name="_maximizeWindowIcon" Classes="ReaderIcon" Data="{DynamicResource ReaderIconMaximizeWindow}" />
+                </Button>
+                <Button Classes="CaptionButton CloseCaption" AutomationProperties.Name="{DynamicResource UiClose}"
+                        ToolTip.Tip="{DynamicResource UiClose}" Click="OnCloseWindowActioned">
+                    <Path Classes="ReaderIcon" Data="{StaticResource ReaderIconCloseWindow}" />
+                </Button>
             </StackPanel>
         </Grid>
         <Border x:Name="_statusBar" DockPanel.Dock="Bottom" Background="{DynamicResource ReaderSidebar}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,1,0,0" Padding="13,6">
@@ -81,27 +99,27 @@
                 <StackPanel DockPanel.Dock="Top" Margin="12,10,12,8">
                     <Button x:Name="_homeBtn" Click="OnShowHomeActioned" AutomationProperties.Name="{DynamicResource UiHome}" Classes="ShellRowButton">
                         <DockPanel>
-                            <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol" Content="&#xE80F;" Tag="{StaticResource ReaderIconHome}" />
+                            <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol AccentIcon" Content="&#xE80F;" Tag="{StaticResource ReaderIconHome}" />
                             <TextBlock Text="{DynamicResource UiHome}" />
                         </DockPanel>
                     </Button>
                     <Button Click="OnOpenFileActioned" AutomationProperties.Name="{DynamicResource UiOpenFile}" Classes="ShellRowButton">
                         <DockPanel>
-                            <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol" Content="&#xE8B7;" Tag="{StaticResource ReaderIconFile}" />
+                            <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol AccentIcon" Content="&#xE8B7;" Tag="{StaticResource ReaderIconFile}" />
                             <TextBlock DockPanel.Dock="Right" Text="{DynamicResource ShortcutOpen}" Classes="ShellShortcut" />
                             <TextBlock Text="{DynamicResource UiOpenFile}" />
                         </DockPanel>
                     </Button>
                     <Button Click="OnFocusWorkspaceSearchActioned" AutomationProperties.Name="{DynamicResource UiSearch}" Classes="ShellRowButton">
                         <DockPanel>
-                            <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol" Content="&#xE721;" Tag="{StaticResource ReaderIconSearch}" />
+                            <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol AccentIcon" Content="&#xE721;" Tag="{StaticResource ReaderIconSearch}" />
                             <TextBlock DockPanel.Dock="Right" Text="{DynamicResource ShortcutSearch}" Classes="ShellShortcut" />
                             <TextBlock Text="{DynamicResource UiSearch}" />
                         </DockPanel>
                     </Button>
                     <Button x:Name="_addWorkspaceBtn" Click="OnAddWorkspaceActioned" AutomationProperties.Name="{DynamicResource UiAddWorkspace}" Classes="ShellRowButton">
                         <DockPanel>
-                            <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol" Content="&#xE710;" Tag="{StaticResource ReaderIconAdd}" />
+                            <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol AccentIcon" Content="&#xE710;" Tag="{StaticResource ReaderIconAdd}" />
                             <TextBlock Text="{DynamicResource UiAddWorkspace}" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                     </Button>
@@ -110,13 +128,14 @@
                     <StackPanel>
                         <Button x:Name="_settingsNavBtn" Click="OnOpenReaderSettingsActioned" AutomationProperties.Name="{DynamicResource UiSettings}" Classes="ShellRowButton">
                             <DockPanel>
-                                <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol" Content="&#xE713;" Tag="{StaticResource ReaderIconSettings}" />
+                                <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol AccentIcon" Content="&#xE713;" Tag="{StaticResource ReaderIconSettings}" />
                                 <TextBlock Text="{DynamicResource UiSettings}" />
                             </DockPanel>
                         </Button>
                         <Button x:Name="_supportNavBtn" Click="OnShowSupportActioned" AutomationProperties.Name="{DynamicResource UiSupportNav}" Classes="ShellRowButton">
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Left" Text="♡" FontSize="17" Width="15" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <Path DockPanel.Dock="Left" Classes="ReaderIcon" Data="{StaticResource ReaderIconHeart}" Width="19" Height="19"
+                                      Stroke="{DynamicResource ReaderAccent}" Margin="0,0,10,0" />
                                 <TextBlock Text="{DynamicResource UiSupportNav}" />
                             </DockPanel>
                         </Button>
@@ -161,7 +180,9 @@
                     <StackPanel>
                         <Border Classes="ShellDivider" />
                         <DockPanel Margin="8,1,3,3" MinHeight="25">
-                            <Button x:Name="_refreshWorkspaceBtn" DockPanel.Dock="Right" Content="↻" Padding="5,0" FontSize="16" AutomationProperties.Name="{DynamicResource UiRefreshWorkspaceTree}" Click="OnRefreshWorkspaceActioned" ToolTip.Tip="{DynamicResource UiRefreshWorkspaceTree}" />
+                            <Button x:Name="_refreshWorkspaceBtn" DockPanel.Dock="Right" Content="↻" Padding="5,0" FontSize="19"
+                                    Foreground="{DynamicResource ReaderAccent}" AutomationProperties.Name="{DynamicResource UiRefreshWorkspaceTree}"
+                                    Click="OnRefreshWorkspaceActioned" ToolTip.Tip="{DynamicResource UiRefreshWorkspaceTree}" />
                             <TextBlock Text="{DynamicResource UiWorkspaces}" Classes="ShellSectionLabel" />
                         </DockPanel>
                         <TextBlock x:Name="_workspaceSidebarEmptyTxt" Text="{DynamicResource UiNoWorkspaceFolders}" Margin="8,3,4,5" Classes="ShellEmptyText" />
@@ -242,15 +263,22 @@
             <Border x:Name="_readerToolbar" Grid.Column="2" Grid.ColumnSpan="3" Grid.Row="1" Background="{DynamicResource ReaderSurface}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,1,0,1" Padding="13,6,12,6" IsVisible="false">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
-                        <Button x:Name="_toggleFavoriteBtn" Content="☆" Width="29" Padding="0" FontSize="17" VerticalAlignment="Stretch" IsEnabled="False" AutomationProperties.Name="{DynamicResource UiAddFavorite}" Click="OnToggleFavoriteDocumentActioned" Classes="ReaderOutlineButton" ToolTip.Tip="{DynamicResource UiAddFavorite}" />
-                        <Border Background="{DynamicResource ReaderSurface}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="1" CornerRadius="6" Padding="1" Margin="7,0,0,0">
-                            <StackPanel Orientation="Horizontal" AutomationProperties.Name="{DynamicResource UiReadingMode}">
-                                <RadioButton x:Name="_readingModeBtn" Content="{DynamicResource UiReadMode}" Tag="READING" GroupName="DocumentReadingMode" Click="OnReadingModeChangedActioned" Classes="ReaderModeButton" />
-                                <RadioButton x:Name="_sourceModeBtn" Content="{DynamicResource UiSourceMode}" Tag="SOURCE" GroupName="DocumentReadingMode" Click="OnReadingModeChangedActioned" Classes="ReaderModeButton" />
-                            </StackPanel>
-                        </Border>
-                        <Border Width="1" Background="{DynamicResource ReaderBorder}" Margin="9,3" />
-                        <Button x:Name="_exportBtn" Content="{DynamicResource UiExport}" Padding="10,2" MinWidth="71" VerticalAlignment="Stretch" IsEnabled="False" Click="OnExportDocumentActioned" Classes="ReaderOutlineButton" />
+                        <Button x:Name="_documentReviewBtn" Margin="0,0,8,0" Padding="10,2" VerticalAlignment="Stretch"
+                                Background="{DynamicResource ReaderSelected}" Foreground="{DynamicResource ReaderAccent}"
+                                Classes="ReaderOutlineButton" IsVisible="False" Click="OnDocumentReviewActioned" />
+                        <StackPanel x:Name="_documentReadingActions" Orientation="Horizontal">
+                            <Button x:Name="_toggleFavoriteBtn" Content="☆" Width="33" Padding="0" FontSize="21" VerticalAlignment="Stretch"
+                                    Foreground="{DynamicResource ReaderAccent}" IsEnabled="False" AutomationProperties.Name="{DynamicResource UiAddFavorite}"
+                                    Click="OnToggleFavoriteDocumentActioned" Classes="ReaderOutlineButton" ToolTip.Tip="{DynamicResource UiAddFavorite}" />
+                            <Border Background="{DynamicResource ReaderSurface}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="1" CornerRadius="6" Padding="1" Margin="7,0,0,0">
+                                <StackPanel Orientation="Horizontal" AutomationProperties.Name="{DynamicResource UiReadingMode}">
+                                    <RadioButton x:Name="_readingModeBtn" Content="{DynamicResource UiReadMode}" Tag="READING" GroupName="DocumentReadingMode" Click="OnReadingModeChangedActioned" Classes="ReaderModeButton" />
+                                    <RadioButton x:Name="_sourceModeBtn" Content="{DynamicResource UiSourceMode}" Tag="SOURCE" GroupName="DocumentReadingMode" Click="OnReadingModeChangedActioned" Classes="ReaderModeButton" />
+                                </StackPanel>
+                            </Border>
+                            <Border Width="1" Background="{DynamicResource ReaderBorder}" Margin="9,3" />
+                            <Button x:Name="_exportBtn" Content="{DynamicResource UiExport}" Padding="10,2" MinWidth="71" VerticalAlignment="Stretch" IsEnabled="False" Click="OnExportDocumentActioned" Classes="ReaderOutlineButton" />
+                        </StackPanel>
                     </StackPanel>
                     <ContentControl DockPanel.Dock="Left" Foreground="{DynamicResource ReaderMuted}" Margin="0,0,8,0" Classes="ReaderSymbol"
                                     Content="&#xE8B7;" Tag="{StaticResource ReaderIconFile}" />
@@ -362,6 +390,36 @@
                         </StackPanel>
                     </ScrollViewer>
                     <web:NativeWebView x:Name="_documentWebView" Margin="0,0,0,6" IsVisible="false" />
+                    <Grid x:Name="_documentReviewPanel" RowDefinitions="Auto,*,Auto" IsVisible="False">
+                        <TextBlock x:Name="_reviewTitleTxt" Margin="24,20,24,14" FontSize="25" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <Grid Grid.Row="1" ColumnDefinitions="*,12,*" Margin="18,0,18,16">
+                            <Border Background="{DynamicResource ReaderSidebar}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="1" CornerRadius="6">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,0,0,1" Padding="11,8">
+                                        <TextBlock Text="{DynamicResource UiReviewPrevious}" Foreground="{DynamicResource ReaderMuted}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    </Border>
+                                    <ScrollViewer x:Name="_reviewPreviousScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                        <SelectableTextBlock x:Name="_reviewPreviousTxt" Margin="11,10" TextWrapping="Wrap"
+                                                             AutomationProperties.Name="{DynamicResource UiReviewPrevious}" />
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Border>
+                            <Border Grid.Column="2" Background="{DynamicResource ReaderSidebar}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="1" CornerRadius="6">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,0,0,1" Padding="11,8">
+                                        <TextBlock Text="{DynamicResource UiReviewCurrent}" Foreground="{DynamicResource ReaderMuted}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    </Border>
+                                    <ScrollViewer x:Name="_reviewCurrentScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                        <SelectableTextBlock x:Name="_reviewCurrentTxt" Margin="11,10" TextWrapping="Wrap"
+                                                             AutomationProperties.Name="{DynamicResource UiReviewCurrent}" />
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+                        <Border Grid.Row="2" Background="{DynamicResource ReaderSidebar}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,1,0,0" Padding="14,9">
+                            <TextBlock x:Name="_reviewDateTxt" Foreground="{DynamicResource ReaderMuted}" FontSize="12" TextWrapping="Wrap" />
+                        </Border>
+                    </Grid>
                 </Grid>
             </DockPanel>
             <ContentControl x:Name="_settingsHost" Grid.Column="2" Grid.ColumnSpan="3" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsVisible="false" />
@@ -389,19 +447,28 @@
             <GridSplitter x:Name="_tocSplitter" ResizeBehavior="PreviousAndNext" Grid.Column="3" Grid.Row="2" Width="4" HorizontalAlignment="Stretch" ResizeDirection="Columns" Background="Transparent" DragCompleted="OnSidebarResizeCompletedActioned" />
             <DockPanel x:Name="_tocSidebar" Grid.Column="4" Grid.Row="2" Background="{DynamicResource ReaderSurface}">
                 <Border DockPanel.Dock="Left" Width="1" Background="{DynamicResource ReaderBorder}" Margin="0,15,0,15" />
-                <DockPanel DockPanel.Dock="Top" Margin="14,10,9,5">
-                    <Button x:Name="_collapseTocBtn" DockPanel.Dock="Right" Width="27" MinHeight="27" Padding="0" AutomationProperties.Name="{DynamicResource UiCollapseOutline}" Click="OnToggleTocSidebarActioned" ToolTip.Tip="{DynamicResource UiCollapseOutline}">
-                        <ContentControl Classes="ReaderSymbol" FontSize="10" Content="&#xE76C;" Tag="{StaticResource ReaderIconChevronRight}" />
-                    </Button>
-                    <TextBlock Text="{DynamicResource UiDocumentOutline}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
-                </DockPanel>
-                <TextBlock x:Name="_tocEmptyTxt" DockPanel.Dock="Top" Text="{DynamicResource UiNoHeadings}" Margin="14,2,10,0" Classes="ShellEmptyText" IsVisible="false" />
-                <TreeView x:Name="_tocTree" Classes="ReaderTree" Background="Transparent" Foreground="{DynamicResource ReaderText}" BorderThickness="0" Margin="7,0,3,10" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource UiDocumentOutline}" KeyDown="OnTocKeyDownActioned" />
+                <Grid>
+                    <DockPanel x:Name="_documentOutlinePanel">
+                        <DockPanel DockPanel.Dock="Top" Margin="14,10,9,5">
+                            <Button x:Name="_collapseTocBtn" DockPanel.Dock="Right" Width="27" MinHeight="27" Padding="0" AutomationProperties.Name="{DynamicResource UiCollapseOutline}" Click="OnToggleTocSidebarActioned" ToolTip.Tip="{DynamicResource UiCollapseOutline}">
+                                <ContentControl Classes="ReaderSymbol AccentIcon" FontSize="15" Content="&#xE76C;" Tag="{StaticResource ReaderIconChevronRight}" />
+                            </Button>
+                            <TextBlock Text="{DynamicResource UiDocumentOutline}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock x:Name="_tocEmptyTxt" DockPanel.Dock="Top" Text="{DynamicResource UiNoHeadings}" Margin="14,2,10,0" Classes="ShellEmptyText" IsVisible="false" />
+                        <TreeView x:Name="_tocTree" Classes="ReaderTree" Background="Transparent" Foreground="{DynamicResource ReaderText}" BorderThickness="0" Margin="7,0,3,10" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource UiDocumentOutline}" KeyDown="OnTocKeyDownActioned" />
+                    </DockPanel>
+                    <DockPanel x:Name="_documentReviewIndex" IsVisible="False">
+                        <TextBlock x:Name="_reviewIndexTitleTxt" DockPanel.Dock="Top" Margin="14,12,10,8" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <ListBox x:Name="_reviewSectionsList" Background="Transparent" BorderThickness="0" Padding="0" Margin="7,0,7,10"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnReviewSectionChangedActioned" />
+                    </DockPanel>
+                </Grid>
             </DockPanel>
             <Border x:Name="_tocRail" Grid.Column="4" Grid.Row="2" Background="{DynamicResource ReaderSidebar}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="1,0,0,0" IsVisible="false">
                 <Button x:Name="_expandTocBtn" VerticalAlignment="Top" MinHeight="104" Padding="4,9" Margin="4,8,4,0" Background="{DynamicResource ReaderInput}" BorderBrush="{DynamicResource ReaderBorder}" Click="OnToggleTocSidebarActioned" AutomationProperties.Name="{DynamicResource UiExpandOutline}" Classes="ShellRowButton" ToolTip.Tip="{DynamicResource UiExpandOutline}">
                     <StackPanel HorizontalAlignment="Center">
-                        <ContentControl HorizontalAlignment="Center" Margin="0,0,0,8" Classes="ReaderSymbol" FontSize="12"
+                        <ContentControl HorizontalAlignment="Center" Margin="0,0,0,8" Classes="ReaderSymbol AccentIcon" FontSize="15"
                                         Content="&#xE76B;" Tag="{StaticResource ReaderIconChevronLeft}" />
                         <LayoutTransformControl LayoutTransform="rotate(90deg)">
                             <TextBlock Text="{DynamicResource UiDocumentOutline}" FontSize="14" FontWeight="SemiBold" />

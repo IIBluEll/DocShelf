@@ -17,6 +17,10 @@
             </ControlTemplate>
         </Setter>
     </Style>
+    <Style Selector="ContentControl.ReaderSymbol.AccentIcon">
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderAccent}" />
+    </Style>
     <Style Selector="ContentControl.ReaderSymbol.HomeCardIcon">
         <Setter Property="FontSize" Value="26" />
         <Setter Property="HorizontalAlignment" Value="Center" />
@@ -87,12 +91,27 @@
         <Setter Property="BorderBrush" Value="{DynamicResource ReaderAccent}" />
     </Style>
     <Style Selector="Button.CaptionButton">
+        <Setter Property="Width" Value="48" />
+        <Setter Property="Height" Value="44" />
         <Setter Property="CornerRadius" Value="0" />
         <Setter Property="Padding" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderAccent}" />
+    </Style>
+    <Style Selector="Button.CaptionButton Path.ReaderIcon">
+        <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+        <Setter Property="StrokeThickness" Value="1.4" />
+        <Setter Property="Width" Value="15" />
+        <Setter Property="Height" Value="15" />
+    </Style>
+    <Style Selector="Button.CloseCaption">
+        <Setter Property="Width" Value="52" />
+        <Setter Property="Foreground" Value="{DynamicResource ReaderError}" />
+    </Style>
+    <Style Selector="Button.CloseCaption:pointerover">
+        <Setter Property="Foreground" Value="White" />
     </Style>
     <Style Selector="Button.CloseCaption:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="#C42B1C" />
-        <Setter Property="Foreground" Value="White" />
     </Style>
     <Style Selector="Button.StandaloneRemove">
         <Setter Property="Opacity" Value="0" />

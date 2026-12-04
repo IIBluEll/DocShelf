@@ -89,6 +89,7 @@ namespace DocShelf.Desktop
 
             DismissSettingsOrSupport();
             RELOAD_TIMER.Stop();
+            ResetDocumentReview(tab.Path);
             bool switchingTabs = _activeDocumentTab is not null && _activeDocumentTab != tab;
             if (switchingTabs)
             {
@@ -101,7 +102,6 @@ namespace DocShelf.Desktop
             {
                 tab.Mode = READING_MODE.SOURCE;
             }
-            BeginDocumentUpdateConfirmation(tab.Path);
             _recordRecentOnReady = true;
             _pendingFindTerm = null;
             _pendingWorkspaceMatch = workspaceMatch;
@@ -125,12 +125,11 @@ namespace DocShelf.Desktop
 
             _readingModeBtn.IsChecked = _activeDocumentTab?.Mode == READING_MODE.READING;
             _sourceModeBtn.IsChecked = _activeDocumentTab?.Mode == READING_MODE.SOURCE;
-            _reloadMenuItem.IsEnabled = showReader;
+            _reloadMenuItem.IsEnabled = showReader && !IsDocumentReviewOpen;
             _revealDocumentMenuItem.IsEnabled = showReader;
-            _findDocumentBtn.IsEnabled = showReader && _readyPage is not null;
+            _findDocumentBtn.IsEnabled = showReader && !IsDocumentReviewOpen && _readyPage is not null;
             _documentBar.IsVisible = DOCUMENT_TABS.Count > 0;
             _readerToolbar.IsVisible = showReader;
-            _documentWebView.IsVisible = showReader;
             _settingsHost.IsVisible = settingsOpen;
             _settingsNavBtn.Tag = settingsOpen ? "Active" : null;
             _supportPage.IsVisible = _showSupportPage;
@@ -139,6 +138,8 @@ namespace DocShelf.Desktop
             _welcomePanel.IsVisible = showHome;
             UpdateStatusBarVisibility();
             _homeBtn.Tag = showHome ? "Active" : null;
+            UpdateDocumentReviewControls();
+            ConfirmVisibleDocumentUpdate();
             SyncWorkspaceDocumentSelection();
             UpdateTocVisibility();
             UpdateDocumentStatus();
@@ -362,12 +363,12 @@ namespace DocShelf.Desktop
             _watcher = null;
             RememberDocumentReadingPosition(_activeDocumentTab);
             _activeDocumentTab = null;
-            _documentUpdateBeingOpened = null;
             _recordRecentOnReady = false;
             _pendingFindTerm = null;
             _pendingWorkspaceMatch = null;
             _displayedPage = null;
             _readyPage = null;
+            ResetDocumentReview(null);
             _findDocumentBtn.IsEnabled = false;
             SetDocumentOutline(null);
             UpdateDocumentControls();

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Controls.Primitives;
@@ -36,7 +37,7 @@ namespace DocShelf.Desktop
                 (Key.Tab, KeyModifiers.Control) => async () => await SwitchDocumentTab_async(1),
                 (Key.Tab, CONTROL_SHIFT) => async () => await SwitchDocumentTab_async(-1),
                 (Key.T, CONTROL_SHIFT) => async () => await ReopenClosedDocumentTab_async(),
-                (Key.F5, KeyModifiers.None) when !IsSettingsOrSupportOpen && CurrentDocumentPath is not null => async () => await RefreshDocument_async(),
+                (Key.F5, KeyModifiers.None) when !IsSettingsOrSupportOpen && !IsDocumentReviewOpen && CurrentDocumentPath is not null => async () => await RefreshDocument_async(),
                 _ => null
             };
 
@@ -125,13 +126,16 @@ namespace DocShelf.Desktop
             bool show = !_workspaceSidebar.IsVisible;
             SetSidebarVisibility(_workspaceSidebar, _readerLayout.ColumnDefinitions[0], _workspaceSplitter, _readerLayout.ColumnDefinitions[1],
                 _workspaceSidebarWidth, show);
-            _toggleWorkspaceSidebarBtn.SetResourceReference(HeaderedSelectingItemsControl.HeaderProperty, show ? "UiCollapseWorkspaces" : "UiExpandWorkspaces");
+            string label = show ? "UiCollapseWorkspaces" : "UiExpandWorkspaces";
+            _toggleWorkspaceSidebarMenuItem.SetResourceReference(HeaderedSelectingItemsControl.HeaderProperty, label);
+            _workspaceSidebarToggleBtn.SetResourceReference(AutomationProperties.NameProperty, label);
+            _workspaceSidebarToggleBtn.SetResourceReference(ToolTip.TipProperty, label);
             FitReaderSidebars();
         }
 
         private void OnToggleTocSidebarActioned(object sender, RoutedEventArgs eventArgs)
         {
-            if (_activeDocumentTab is null)
+            if (_activeDocumentTab is null || IsDocumentReviewOpen)
             {
                 return;
             }
@@ -158,8 +162,8 @@ namespace DocShelf.Desktop
         private void UpdateTocVisibility()
         {
             bool hasDocument = !IsSettingsOrSupportOpen && _activeDocumentTab is not null;
-            bool showOutline = hasDocument && _showTocSidebar;
-            bool showRail = hasDocument && !_showTocSidebar;
+            bool showOutline = hasDocument && (_showTocSidebar || IsDocumentReviewOpen);
+            bool showRail = hasDocument && !showOutline;
             SetSidebarVisibility(_tocSidebar, _readerLayout.ColumnDefinitions[4], _tocSplitter, _readerLayout.ColumnDefinitions[3], _tocSidebarWidth,
                 showOutline);
             _tocRail.IsVisible = showRail;
@@ -168,7 +172,7 @@ namespace DocShelf.Desktop
                 _readerLayout.ColumnDefinitions[4].Width = new GridLength(showRail ? COLLAPSED_TOC_WIDTH : 0);
             }
             _toggleTocSidebarBtn.SetResourceReference(HeaderedSelectingItemsControl.HeaderProperty, _showTocSidebar ? "UiCollapseOutline" : "UiExpandOutline");
-            _toggleTocSidebarBtn.IsEnabled = hasDocument;
+            _toggleTocSidebarBtn.IsEnabled = hasDocument && !IsDocumentReviewOpen;
             FitReaderSidebars();
         }
 

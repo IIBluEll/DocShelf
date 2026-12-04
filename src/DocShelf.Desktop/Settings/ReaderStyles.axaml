@@ -28,6 +28,9 @@
         <StreamGeometry x:Key="ReaderIconChevronRight">M 5,2 L 11,8 L 5,14</StreamGeometry>
         <StreamGeometry x:Key="ReaderIconChevronLeft">M 11,2 L 5,8 L 11,14</StreamGeometry>
         <StreamGeometry x:Key="ReaderIconChevronDown">M 2,5 L 8,11 L 14,5</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconMaximizeWindow">M 2,2 H 16 V 16 H 2 Z</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconRestoreWindow">M 6,6 V 2 H 16 V 12 H 12 M 2,6 H 12 V 16 H 2 Z</StreamGeometry>
+        <StreamGeometry x:Key="ReaderIconCloseWindow">M 2,2 L 16,16 M 16,2 L 2,16</StreamGeometry>
         <StreamGeometry x:Key="ReaderIconSun">M 8,4.5 A 3.5,3.5 0 1 1 7.99,4.5 Z M 8,0 V 2 M 8,14 V 16 M 0,8 H 2 M 14,8 H 16 M 2.3,2.3 L 3.7,3.7 M 12.3,12.3 L 13.7,13.7 M 2.3,13.7 L 3.7,12.3 M 12.3,3.7 L 13.7,2.3</StreamGeometry>
         <StreamGeometry x:Key="ReaderIconMoon">M 8,1 A 7,7 0 1 1 1,13 C 7,13 10,7 8,1 Z</StreamGeometry>
         <StreamGeometry x:Key="ReaderIconDisplay">M 1,2 H 15 V 12 H 1 Z M 8,12 V 15 M 5,15 H 11</StreamGeometry>
