@@ -134,12 +134,22 @@
                             <ItemsControl x:Name="_workspaceSearchResults">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Click="OnWorkspaceSearchResultActioned" Classes="ShellRowButton" ToolTip.Tip="{Binding Path}">
-                                            <TextBlock TextTrimming="CharacterEllipsis">
-                                                <Run Text="{Binding Prefix, Mode=OneWay}" />
-                                                <Run Text="{Binding Match, Mode=OneWay}" FontWeight="SemiBold" />
-                                                <Run Text="{Binding Suffix, Mode=OneWay}" />
-                                            </TextBlock>
+                                        <Button Click="OnWorkspaceSearchResultActioned" Classes="ShellRowButton" ToolTip.Tip="{Binding Details}">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding Prefix, Mode=OneWay}" />
+                                                    <Run Text="{Binding Match, Mode=OneWay}" FontWeight="SemiBold" />
+                                                    <Run Text="{Binding Suffix, Mode=OneWay}" />
+                                                </TextBlock>
+                                                <TextBlock IsVisible="{Binding HasTextMatch}" FontSize="11" Foreground="{DynamicResource ReaderMuted}"
+                                                           TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding Location, Mode=OneWay}" />
+                                                    <Run Text=" · " />
+                                                    <Run Text="{Binding BeforeMatch, Mode=OneWay}" />
+                                                    <Run Text="{Binding MatchText, Mode=OneWay}" Foreground="{DynamicResource ReaderAccent}" FontWeight="SemiBold" />
+                                                    <Run Text="{Binding AfterMatch, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </StackPanel>
                                         </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

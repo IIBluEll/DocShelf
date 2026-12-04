@@ -309,6 +309,8 @@ namespace DocShelf.Desktop
                 ["UiFavoritesLoadError"] = ("즐겨찾기 목록을 불러올 수 없습니다.", "Could not load favorites."),
                 ["UiRemoveCurrentFavorite"] = ("현재 문서를 즐겨찾기에서 제거", "Remove the current document from favorites"),
                 ["UiDocumentUnavailable"] = ("문서가 이동·삭제되었거나 접근할 수 없습니다. {0}", "The document was moved, deleted, or is inaccessible. {0}"),
+                ["UiMissingDocumentTitle"] = ("문서를 찾을 수 없음", "Document not found"),
+                ["UiWorkspaceSearchLine"] = ("{0}행", "Line {0}"),
                 ["UiRecentList"] = ("최근 열람", "Recent documents"),
                 ["UiSaveDocumentListError"] = ("{0} 목록을 저장할 수 없습니다. {1}", "Could not save this list: {0}. {1}"),
                 ["UiSaveDocumentListLog"] = ("DocShelf {0} 목록을 저장할 수 없습니다. {1}", "DocShelf could not save this list: {0}. {1}"),

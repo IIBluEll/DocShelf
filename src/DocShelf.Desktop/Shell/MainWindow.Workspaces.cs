@@ -45,18 +45,29 @@ namespace DocShelf.Desktop
             }
         }
 
-        private sealed record WorkspaceSearchResult(string Path, string Name, string? FindTerm, int MatchIndex, int MatchLength)
+        private sealed record WorkspaceTextMatch(int Line, int Column, string LineText, string Query);
+
+        private sealed record WorkspaceSearchResult(string Path, string Name, int NameMatchIndex, int NameMatchLength, WorkspaceTextMatch? TextMatch)
         {
-            public string Prefix => MatchLength == 0 ? Name : Name.Substring(0, MatchIndex);
-            public string Match => MatchLength == 0 ? string.Empty : Name.Substring(MatchIndex, MatchLength);
-            public string Suffix => MatchLength == 0 ? string.Empty : Name.Substring(MatchIndex + MatchLength);
+            public string Prefix => NameMatchLength == 0 ? Name : Name.Substring(0, NameMatchIndex);
+            public string Match => NameMatchLength == 0 ? string.Empty : Name.Substring(NameMatchIndex, NameMatchLength);
+            public string Suffix => NameMatchLength == 0 ? string.Empty : Name.Substring(NameMatchIndex + NameMatchLength);
+            public bool HasTextMatch => TextMatch is not null;
+            public string? Location => TextMatch is { } hit ? AppText.Format("UiWorkspaceSearchLine", hit.Line) : null;
+            public string? MatchText => TextMatch is { } hit ? hit.LineText.Substring(hit.Column, hit.Query.Length) : null;
+            public string Details => TextMatch is { } hit ? $"{Path}\n{Location} · {hit.LineText}" : Path;
+            public string? BeforeMatch => TextMatch is { } hit
+                ? (hit.Column > 20 ? "…" : string.Empty) + hit.LineText.Substring(Math.Max(0, hit.Column - 20), Math.Min(hit.Column, 20)) : null;
+            public string? AfterMatch => TextMatch is { } hit
+                ? hit.LineText.Substring(hit.Column + hit.Query.Length, Math.Min(60, hit.LineText.Length - hit.Column - hit.Query.Length))
+                    + (hit.LineText.Length - hit.Column - hit.Query.Length > 60 ? "…" : string.Empty) : null;
         }
 
         private async void OnWorkspaceSearchResultActioned(object sender , RoutedEventArgs eventArgs)
         {
             if ( sender is Button { DataContext: WorkspaceSearchResult result } && GetWorkspaceFor(result.Path) is { } root )
             {
-                await OpenDocument_async(result.Path , root , findTerm: result.FindTerm);
+                await OpenDocument_async(result.Path, root, workspaceMatch: result.TextMatch);
             }
         }
 
@@ -90,13 +101,7 @@ namespace DocShelf.Desktop
                     return;
                 }
 
-                _workspaceSearchResults.ItemsSource = result.Matches
-                    .Take(WORKSPACE_SEARCH_LIMIT)
-                    .Select(entry => searchContents
-                        ? new WorkspaceSearchResult(entry.Path, entry.Name, query, 0, 0)
-                        : new WorkspaceSearchResult(entry.Path, entry.Name, null,
-                            entry.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase), query.Length))
-                    .ToArray();
+                _workspaceSearchResults.ItemsSource = result.Matches.Take(WORKSPACE_SEARCH_LIMIT).ToArray();
 
                 string status = result.Matches.Count switch
                 {
@@ -121,10 +126,10 @@ namespace DocShelf.Desktop
             }
         }
 
-        private static (List<WorkspaceEntry> Matches, bool SkippedItem) FindWorkspaceFiles(
+        private static (List<WorkspaceSearchResult> Matches, bool SkippedItem) FindWorkspaceFiles(
             IReadOnlyList<string> roots, string query, bool searchContents, IReadOnlySet<string> exclusions, CancellationToken cancellationToken)
         {
-            var matches = new List<WorkspaceEntry>();
+            var matches = new List<WorkspaceSearchResult>();
             var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var pending = new Stack<(string Folder, string Root)>();
             bool skippedItem = false;
@@ -162,12 +167,11 @@ namespace DocShelf.Desktop
                         continue;
                     }
 
-                    bool isMatch;
+                    int nameMatchIndex = searchContents ? -1 : child.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase);
+                    WorkspaceTextMatch? textMatch;
                     try
                     {
-                        isMatch = searchContents
-                            ? ContainsWorkspaceText(child.Path , directory.Root , query , cancellationToken)
-                            : child.Name.Contains(query , StringComparison.OrdinalIgnoreCase);
+                        textMatch = searchContents ? FindWorkspaceText(child.Path, directory.Root, query, cancellationToken) : null;
                     }
                     catch ( Exception exception ) when ( exception is IOException or UnauthorizedAccessException )
                     {
@@ -175,9 +179,9 @@ namespace DocShelf.Desktop
                         continue;
                     }
 
-                    if ( isMatch )
+                    if (nameMatchIndex >= 0 || textMatch is not null)
                     {
-                        matches.Add(child);
+                        matches.Add(new WorkspaceSearchResult(child.Path, child.Name, nameMatchIndex, nameMatchIndex >= 0 ? query.Length : 0, textMatch));
                         if ( matches.Count > WORKSPACE_SEARCH_LIMIT )
                         {
                             return (matches, skippedItem);
@@ -189,20 +193,23 @@ namespace DocShelf.Desktop
             return (matches, skippedItem);
         }
 
-        private static bool ContainsWorkspaceText(string path , string root , string query , CancellationToken cancellationToken)
+        private static WorkspaceTextMatch? FindWorkspaceText(string path, string root, string query, CancellationToken cancellationToken)
         {
             using var reader = new StreamReader(LocalDocumentPaths.OpenRead(path, root));
 
-            while ( reader.ReadLine() is { } line )
+            int lineNumber = 0;
+            while (reader.ReadLine() is { } line)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if ( line.Contains(query , StringComparison.OrdinalIgnoreCase) )
+                lineNumber++;
+                int column = line.IndexOf(query, StringComparison.OrdinalIgnoreCase);
+                if (column >= 0)
                 {
-                    return true;
+                    return new WorkspaceTextMatch(lineNumber, column, line, query);
                 }
             }
 
-            return false;
+            return null;
         }
 
         private readonly TaskCompletionSource<bool> _startupCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -298,12 +305,6 @@ namespace DocShelf.Desktop
             if ( !LocalDocumentPaths.IsSupportedDocument(path) )
             {
                 SetDocumentStatus(AppText.Get("UiChooseSupportedDocument"));
-                return;
-            }
-
-            if ( !File.Exists(path) )
-            {
-                SetDocumentStatus(AppText.Format("UiFileUnavailable", path));
                 return;
             }
 

@@ -16,9 +16,11 @@ namespace DocShelf.Desktop
         private readonly Dictionary<string, FileSystemWatcher> DOCUMENT_UPDATE_WATCHERS = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, long> PENDING_DOCUMENT_UPDATES = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, long> UNREAD_DOCUMENT_UPDATES = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> WORKSPACE_STRUCTURE_CHANGES = new(StringComparer.OrdinalIgnoreCase);
         private readonly DispatcherTimer DOCUMENT_UPDATE_TIMER = new() { Interval = TimeSpan.FromMilliseconds(350) };
         private readonly DispatcherTimer DOCUMENT_UPDATE_NOTICE_TIMER = new() { Interval = TimeSpan.FromSeconds(7) };
         private long _documentUpdateSequence;
+        private bool _checkMissingDocuments;
         private (string Path, long Revision)? _documentUpdateBeingOpened;
         private string[] _documentUpdateNoticePaths = Array.Empty<string>();
 
@@ -73,11 +75,12 @@ namespace DocShelf.Desktop
                 watcher = new FileSystemWatcher(folder)
                 {
                     IncludeSubdirectories = recursive,
-                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
                     InternalBufferSize = 32 * 1024
                 };
                 watcher.Changed += OnDocumentUpdateDetectedActioned;
                 watcher.Created += OnDocumentUpdateDetectedActioned;
+                watcher.Deleted += OnDocumentUpdateDetectedActioned;
                 watcher.Renamed += OnDocumentUpdateDetectedActioned;
                 watcher.Error += OnDocumentUpdateWatchErrorActioned;
                 watcher.EnableRaisingEvents = true;
@@ -91,23 +94,73 @@ namespace DocShelf.Desktop
 
         private void OnDocumentUpdateDetectedActioned(object sender, FileSystemEventArgs eventArgs)
         {
-            if (sender is not FileSystemWatcher watcher || !LocalDocumentPaths.IsSupportedDocument(eventArgs.Name ?? string.Empty))
+            if (sender is not FileSystemWatcher watcher)
             {
                 return;
             }
 
             string path = eventArgs.FullPath;
+            string? oldPath = (eventArgs as RenamedEventArgs)?.OldFullPath;
+            bool canChangeStructure = eventArgs.ChangeType != WatcherChangeTypes.Changed;
+            bool isDocument = LocalDocumentPaths.IsSupportedDocument(path);
+            if (!isDocument && !(watcher.IncludeSubdirectories && canChangeStructure)
+                && (oldPath is null || !LocalDocumentPaths.IsSupportedDocument(oldPath)))
+            {
+                return;
+            }
             Dispatcher.UIThread.Post(() =>
             {
-                if (!IsDocumentUpdateWatcherCurrent(watcher) || !IsKnownUpdateDocument(path))
+                if (!IsDocumentUpdateWatcherCurrent(watcher))
                 {
                     return;
                 }
 
-                PENDING_DOCUMENT_UPDATES[path] = ++_documentUpdateSequence;
+                bool known = isDocument && IsKnownUpdateDocument(path);
+                if (known && eventArgs.ChangeType != WatcherChangeTypes.Deleted)
+                {
+                    PENDING_DOCUMENT_UPDATES[path] = ++_documentUpdateSequence;
+                }
+                bool relevantStructure = false;
+                if (canChangeStructure)
+                {
+                    if (watcher.IncludeSubdirectories)
+                    {
+                        relevantStructure = QueueWorkspaceStructureChange(watcher.Path, path);
+                        if (oldPath is not null)
+                        {
+                            relevantStructure |= QueueWorkspaceStructureChange(watcher.Path, oldPath);
+                        }
+                    }
+                    else
+                    {
+                        relevantStructure = known || (oldPath is not null && IsKnownUpdateDocument(oldPath));
+                    }
+                    _checkMissingDocuments |= relevantStructure && eventArgs.ChangeType != WatcherChangeTypes.Created;
+                }
+                if (!known && !relevantStructure)
+                {
+                    return;
+                }
                 DOCUMENT_UPDATE_TIMER.Stop();
                 DOCUMENT_UPDATE_TIMER.Start();
             }, DispatcherPriority.Background);
+        }
+
+        private bool QueueWorkspaceStructureChange(string watchRoot, string path)
+        {
+            bool directory = Directory.Exists(path) || WORKSPACE_SNAPSHOTS.Values.Any(snapshot => snapshot.Folders.ContainsKey(path));
+            if ((!directory && !LocalDocumentPaths.IsSupportedDocument(path)) || IsExcludedWorkspaceEvent(watchRoot, path, directory))
+            {
+                return false;
+            }
+            WORKSPACE_STRUCTURE_CHANGES.Add(path);
+            return true;
+        }
+
+        private bool IsExcludedWorkspaceEvent(string root, string path, bool directory)
+        {
+            string[] segments = Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return segments.Take(directory ? segments.Length : segments.Length - 1).Any(_workspaceExclusions.Contains);
         }
 
         private void OnDocumentUpdateWatchErrorActioned(object sender, ErrorEventArgs eventArgs)
@@ -118,9 +171,14 @@ namespace DocShelf.Desktop
                 {
                     if (IsDocumentUpdateWatcherCurrent(watcher))
                     {
+                        if (watcher.IncludeSubdirectories)
+                        {
+                            QueueWorkspaceTreeRefresh(watcher.Path);
+                        }
                         DOCUMENT_UPDATE_WATCHERS.Remove(watcher.Path);
                         watcher.Dispose();
                         SynchronizeDocumentUpdateWatchers();
+                        _ = RemoveMissingDocuments_async();
                     }
                 }, DispatcherPriority.Background);
             }
@@ -138,15 +196,47 @@ namespace DocShelf.Desktop
                 return FindLibraryEntry(STANDALONE_DOCUMENTS, path) is not null;
             }
 
-            return Path.GetDirectoryName(path) is { } directory
-                && WORKSPACE_SNAPSHOTS.TryGetValue(root, out WorkspaceSnapshot? snapshot)
+            return IsWorkspaceSnapshotDocument(root, path);
+        }
+
+        private bool IsWorkspaceSnapshotDocument(string root, string path)
+        {
+            return Path.GetDirectoryName(path) is { } directory && WORKSPACE_SNAPSHOTS.TryGetValue(root, out WorkspaceSnapshot? snapshot)
                 && snapshot.Folders.TryGetValue(directory, out IReadOnlyList<WorkspaceEntry>? entries)
                 && entries.Any(entry => !entry.IsDirectory && string.Equals(entry.Path, path, StringComparison.OrdinalIgnoreCase));
         }
 
-        private void OnDocumentUpdateTimerTickActioned(object? sender, EventArgs eventArgs)
+        private async void OnDocumentUpdateTimerTickActioned(object? sender, EventArgs eventArgs)
         {
             DOCUMENT_UPDATE_TIMER.Stop();
+            foreach (string path in WORKSPACE_STRUCTURE_CHANGES)
+            {
+                foreach (RegisteredWorkspace workspace in _workspaces)
+                {
+                    string root = workspace.Path;
+                    if (!LocalDocumentPaths.IsWithin(root, path))
+                    {
+                        continue;
+                    }
+
+                    bool existsAsDirectory = Directory.Exists(path);
+                    bool wasDirectory = WORKSPACE_SNAPSHOTS.TryGetValue(root, out WorkspaceSnapshot? snapshot) && snapshot.Folders.ContainsKey(path);
+                    if (IsExcludedWorkspaceEvent(root, path, existsAsDirectory || wasDirectory))
+                    {
+                        continue;
+                    }
+
+                    if (existsAsDirectory || wasDirectory || (LocalDocumentPaths.IsSupportedDocument(path)
+                        && File.Exists(path) != IsWorkspaceSnapshotDocument(root, path)))
+                    {
+                        WORKSPACE_ROOTS_TO_REFRESH.Add(root);
+                    }
+                }
+            }
+            WORKSPACE_STRUCTURE_CHANGES.Clear();
+            RefreshChangedWorkspaceTrees();
+            bool checkMissing = _checkMissingDocuments;
+            _checkMissingDocuments = false;
             var changed = new List<string>();
             foreach ((string path, long revision) in PENDING_DOCUMENT_UPDATES.OrderBy(entry => entry.Value))
             {
@@ -169,18 +259,20 @@ namespace DocShelf.Desktop
                 }
             }
             PENDING_DOCUMENT_UPDATES.Clear();
-            if (changed.Count == 0)
+            if (changed.Count > 0)
             {
-                return;
+                UpdateHomeDocumentLists();
+                SaveDocumentLibrary();
+                _documentUpdateNoticePaths = changed.AsEnumerable().Reverse().Concat(_documentUpdateNoticePaths)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                UpdateDocumentUpdateNotice();
+                DOCUMENT_UPDATE_NOTICE_TIMER.Stop();
+                DOCUMENT_UPDATE_NOTICE_TIMER.Start();
             }
-
-            UpdateHomeDocumentLists();
-            SaveDocumentLibrary();
-            _documentUpdateNoticePaths = changed.AsEnumerable().Reverse().Concat(_documentUpdateNoticePaths)
-                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            UpdateDocumentUpdateNotice();
-            DOCUMENT_UPDATE_NOTICE_TIMER.Stop();
-            DOCUMENT_UPDATE_NOTICE_TIMER.Start();
+            if (checkMissing)
+            {
+                await RemoveMissingDocuments_async();
+            }
         }
 
         private void BeginDocumentUpdateConfirmation(string path)
@@ -248,9 +340,9 @@ namespace DocShelf.Desktop
         {
             if (_documentUpdateNoticePaths.FirstOrDefault() is { } path)
             {
-                if (!File.Exists(path))
+                if (IsDocumentMissing(path))
                 {
-                    SetDocumentStatus(AppText.Format("UiDocumentUnavailable", path));
+                    await ShowMissingDocument_async(path);
                     return;
                 }
 

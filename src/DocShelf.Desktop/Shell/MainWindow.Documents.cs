@@ -31,8 +31,8 @@ namespace DocShelf.Desktop
 
         private string? CurrentDocumentPath => _activeDocumentTab?.Path;
 
-        private Task OpenDocument_async(string path, string? readBoundary = null, string? anchor = null, string? findTerm = null,
-            ReadingPosition? savedPosition = null, READING_MODE mode = READING_MODE.READING)
+        private Task OpenDocument_async(string path, string? readBoundary = null, string? anchor = null,
+            ReadingPosition? savedPosition = null, READING_MODE mode = READING_MODE.READING, WorkspaceTextMatch? workspaceMatch = null)
         {
             if (_isClosed)
             {
@@ -44,6 +44,10 @@ namespace DocShelf.Desktop
             {
                 SetDocumentStatus(AppText.Get("UiSelectSupportedDocument"));
                 return Task.CompletedTask;
+            }
+            if (IsDocumentMissing(fullPath))
+            {
+                return ShowMissingDocument_async(fullPath);
             }
 
             DocumentTab? tab = FindDocumentTab(fullPath);
@@ -62,7 +66,7 @@ namespace DocShelf.Desktop
                 tab.Position = tab.Position with { Anchor = anchor, JumpToAnchor = true };
             }
 
-            return ActivateDocumentTab_async(tab, findTerm);
+            return ActivateDocumentTab_async(tab, workspaceMatch);
         }
 
         private DocumentTab? FindDocumentTab(string? path)
@@ -76,8 +80,13 @@ namespace DocShelf.Desktop
             return tab.ReadBoundary is { } boundary && LocalDocumentPaths.IsWithin(root, boundary) ? boundary : root;
         }
 
-        private Task ActivateDocumentTab_async(DocumentTab tab, string? findTerm = null)
+        private Task ActivateDocumentTab_async(DocumentTab tab, WorkspaceTextMatch? workspaceMatch = null)
         {
+            if (IsDocumentMissing(tab.Path))
+            {
+                return ShowMissingDocument_async(tab.Path);
+            }
+
             DismissSettingsOrSupport();
             RELOAD_TIMER.Stop();
             bool switchingTabs = _activeDocumentTab is not null && _activeDocumentTab != tab;
@@ -88,9 +97,14 @@ namespace DocShelf.Desktop
             }
 
             _activeDocumentTab = tab;
+            if (workspaceMatch is not null)
+            {
+                tab.Mode = READING_MODE.SOURCE;
+            }
             BeginDocumentUpdateConfirmation(tab.Path);
             _recordRecentOnReady = true;
-            _pendingFindTerm = findTerm;
+            _pendingFindTerm = null;
+            _pendingWorkspaceMatch = workspaceMatch;
             _displayedPage = null;
             _readyPage = null;
             _findDocumentBtn.IsEnabled = false;
@@ -326,10 +340,9 @@ namespace DocShelf.Desktop
                     continue;
                 }
 
-                if (!File.Exists(tab.Path))
+                if (IsDocumentMissing(tab.Path))
                 {
-                    SetDocumentStatus(AppText.Format("UiClosedDocumentMissing", tab.Path));
-                    return Task.CompletedTask;
+                    return ShowMissingDocument_async(tab.Path);
                 }
 
                 _syncingDocumentControls = true;
@@ -352,6 +365,7 @@ namespace DocShelf.Desktop
             _documentUpdateBeingOpened = null;
             _recordRecentOnReady = false;
             _pendingFindTerm = null;
+            _pendingWorkspaceMatch = null;
             _displayedPage = null;
             _readyPage = null;
             _findDocumentBtn.IsEnabled = false;

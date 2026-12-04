@@ -136,6 +136,15 @@ namespace DocShelf.Desktop
             }
         }
 
+        public async Task JumpToSourceMatch_async(PreviewPage page, int line, int column, string term)
+        {
+            if (!_disposed && _page == page)
+            {
+                string location = JsonSerializer.Serialize(new { line, column, term });
+                await BROWSER.InvokeScript($"window.DocShelfView?.jumpToSourceMatch({location})");
+            }
+        }
+
         public async Task<ReadingPosition?> GetReadingPosition_async()
         {
             if (_page is null)

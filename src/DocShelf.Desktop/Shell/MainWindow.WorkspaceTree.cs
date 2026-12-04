@@ -20,6 +20,7 @@ namespace DocShelf.Desktop
     {
         private readonly Dictionary<string, WorkspaceSnapshot> WORKSPACE_SNAPSHOTS = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> PENDING_WORKSPACE_SCANS = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> WORKSPACE_ROOTS_TO_REFRESH = new(StringComparer.OrdinalIgnoreCase);
         private CancellationTokenSource? _workspaceScanCancellation;
         private bool _syncingWorkspaceTree;
 
@@ -46,7 +47,25 @@ namespace DocShelf.Desktop
             UpdateWorkspaceButtons();
         }
 
-        private void RefreshWorkspaceSnapshots(bool refreshExisting = false)
+        private void QueueWorkspaceTreeRefresh(string root)
+        {
+            WORKSPACE_ROOTS_TO_REFRESH.Add(root);
+            RefreshChangedWorkspaceTrees();
+        }
+
+        private void RefreshChangedWorkspaceTrees()
+        {
+            if (_isClosed || _workspaceScanCancellation is not null || WORKSPACE_ROOTS_TO_REFRESH.Count == 0)
+            {
+                return;
+            }
+
+            string[] roots = WORKSPACE_ROOTS_TO_REFRESH.ToArray();
+            WORKSPACE_ROOTS_TO_REFRESH.Clear();
+            RefreshWorkspaceSnapshots(changedRoots: roots);
+        }
+
+        private void RefreshWorkspaceSnapshots(bool refreshExisting = false, IReadOnlyCollection<string>? changedRoots = null)
         {
             if (_isClosed)
             {
@@ -61,6 +80,10 @@ namespace DocShelf.Desktop
             }
             PENDING_WORKSPACE_SCANS.RemoveWhere(path => !registered.Contains(path));
             PENDING_WORKSPACE_SCANS.UnionWith(registeredPaths.Where(path => refreshExisting || !WORKSPACE_SNAPSHOTS.ContainsKey(path)));
+            if (changedRoots is not null)
+            {
+                PENDING_WORKSPACE_SCANS.UnionWith(changedRoots.Where(registered.Contains));
+            }
 
             _workspaceScanCancellation?.Cancel();
             string[] paths = registeredPaths.Where(PENDING_WORKSPACE_SCANS.Contains).ToArray();
@@ -118,6 +141,7 @@ namespace DocShelf.Desktop
                     if (!_isClosed)
                     {
                         UpdateWorkspaceButtons();
+                        RefreshChangedWorkspaceTrees();
                     }
                 }
             }

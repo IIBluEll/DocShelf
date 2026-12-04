@@ -156,6 +156,8 @@ namespace DocShelf.Desktop
                 RELOAD_TIMER.Stop();
                 DOCUMENT_UPDATE_TIMER.Stop();
                 PENDING_DOCUMENT_UPDATES.Clear();
+                WORKSPACE_STRUCTURE_CHANGES.Clear();
+                _checkMissingDocuments = false;
                 if (!settings.AutoRefresh)
                 {
                     HideDocumentUpdateNotice();

@@ -26,6 +26,7 @@ namespace DocShelf.Desktop
         private FileSystemWatcher? _watcher;
         private CancellationTokenSource? _loadCancellation;
         private string? _pendingFindTerm;
+        private WorkspaceTextMatch? _pendingWorkspaceMatch;
         private PreviewPage? _displayedPage;
         private PreviewPage? _readyPage;
         private bool _isClosed;
@@ -77,7 +78,7 @@ namespace DocShelf.Desktop
         internal async Task OpenActivatedDocument_async(string path)
         {
             await _startupCompleted.Task;
-            if (!_isClosed && File.Exists(path) && LocalDocumentPaths.IsSupportedDocument(path))
+            if (!_isClosed && LocalDocumentPaths.IsSupportedDocument(path))
             {
                 Activate();
                 await OpenDocument_async(path);
@@ -154,14 +155,21 @@ namespace DocShelf.Desktop
             {
                 if (!token.IsCancellationRequested)
                 {
-                    string description = exception.Message;
                     if (exception is FileNotFoundException or DirectoryNotFoundException)
                     {
-                        description = _watcher is null
-                            ? AppText.Get("UiDocumentLostManualReload")
-                            : AppText.Get("UiDocumentLostAutoReload");
+                        if (_recordRecentOnReady)
+                        {
+                            await ShowMissingDocument_async(path);
+                        }
+                        else
+                        {
+                            await RemoveMissingDocuments_async(path);
+                        }
                     }
-                    SetDocumentStatus($"{Path.GetFileName(path)} · {description}");
+                    else
+                    {
+                        SetDocumentStatus($"{Path.GetFileName(path)} · {exception.Message}");
+                    }
                 }
             }
             finally
@@ -219,7 +227,7 @@ namespace DocShelf.Desktop
                     await AddWorkspaceFolder_async(path);
                 }
             }
-            else if (LocalDocumentPaths.IsSupportedDocument(path) && File.Exists(path))
+            else if (LocalDocumentPaths.IsSupportedDocument(path))
             {
                 eventArgs.DragEffects = DragDropEffects.Copy;
                 await OpenDocument_async(path);
@@ -303,6 +311,11 @@ namespace DocShelf.Desktop
 
         private async void OnReloadActioned(object sender, RoutedEventArgs eventArgs)
         {
+            if (CurrentDocumentPath is { } path && IsDocumentMissing(path))
+            {
+                await ShowMissingDocument_async(path);
+                return;
+            }
             await RefreshDocument_async();
         }
 
@@ -385,7 +398,23 @@ namespace DocShelf.Desktop
 
             string? findTerm = _pendingFindTerm;
             _pendingFindTerm = null;
-            if (findTerm is not null)
+            WorkspaceTextMatch? workspaceMatch = _pendingWorkspaceMatch;
+            _pendingWorkspaceMatch = null;
+            if (workspaceMatch is { } match && page.Mode == READING_MODE.SOURCE)
+            {
+                try
+                {
+                    await PREVIEW.JumpToSourceMatch_async(page, match.Line, match.Column, match.Query);
+                }
+                catch (Exception exception) when (exception is InvalidOperationException or COMException or NotImplementedException)
+                {
+                    if (page == _readyPage)
+                    {
+                        SetDocumentStatus(AppText.Get("UiOpenFindError"));
+                    }
+                }
+            }
+            else if (findTerm is not null)
             {
                 await OpenDocumentFind_async(findTerm);
             }

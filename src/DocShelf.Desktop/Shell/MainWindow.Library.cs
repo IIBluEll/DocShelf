@@ -111,6 +111,7 @@ namespace DocShelf.Desktop
             UpdateDocumentLibraryControls();
             SynchronizeDocumentUpdateWatchers();
             SaveDocumentLibrary();
+            await RemoveMissingDocuments_async();
         }
 
         private static DocumentLibraryEntry[]? LoadDocumentList(DocumentLibraryStore store, out bool exists)
@@ -222,9 +223,9 @@ namespace DocShelf.Desktop
                 return;
             }
 
-            if (!File.Exists(entry.Path))
+            if (IsDocumentMissing(entry.Path))
             {
-                SetDocumentStatus(AppText.Format("UiDocumentUnavailable", entry.Path));
+                await ShowMissingDocument_async(entry.Path);
                 return;
             }
 

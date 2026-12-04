@@ -438,6 +438,55 @@
         return readingPane.innerText.toLowerCase().includes(term.toLowerCase());
     }
 
+    function jumpToSourceMatch({ line, column, term }) {
+        const text = sourcePane.textContent;
+        let lineStart = 0;
+        for (let number = 1; number < line; number++) {
+            const nextBreak = text.indexOf("\n", lineStart);
+            if (nextBreak < 0) {
+                openFind(term);
+                return;
+            }
+            lineStart = nextBreak + 1;
+        }
+
+        const lineEnd = text.indexOf("\n", lineStart);
+        const lineText = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
+        if (lineText.slice(column, column + term.length).toLowerCase() !== term.toLowerCase()) {
+            openFind(term);
+            return;
+        }
+
+        const range = document.createRange();
+        const walker = document.createTreeWalker(sourcePane, NodeFilter.SHOW_TEXT);
+        const first = lineStart + column;
+        const last = first + term.length;
+        let offset = 0;
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const end = offset + node.length;
+            if (first >= offset && first < end) {
+                range.setStart(node, first - offset);
+            }
+            if (last > offset && last <= end) {
+                range.setEnd(node, last - offset);
+                break;
+            }
+            offset = end;
+        }
+
+        sourcePane.focus({ preventScroll: true });
+        const rect = range.getBoundingClientRect();
+        const pane = sourcePane.getBoundingClientRect();
+        sourcePane.scrollTop += rect.top - pane.top - sourcePane.clientHeight / 3;
+        if (rect.left < pane.left || rect.right > pane.right) {
+            sourcePane.scrollLeft += rect.left - pane.left - headingThreshold;
+        }
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        publishPosition();
+    }
+
     function openFind(term) {
         let bar = document.getElementById("docshelf-find");
         if (!bar) {
@@ -511,7 +560,7 @@
         }
     });
 
-    window.DocShelfView = { getReadingPosition, jumpToHeading, containsRenderedText, openFind, applyAppearance, beginDocumentExport, endDocumentExport };
+    window.DocShelfView = { getReadingPosition, jumpToHeading, jumpToSourceMatch, containsRenderedText, openFind, applyAppearance, beginDocumentExport, endDocumentExport };
     window.addEventListener("scroll", publishPosition, { passive: true });
     window.addEventListener("resize", publishPosition);
     sourcePane.addEventListener("scroll", publishPosition, { passive: true });
