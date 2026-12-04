@@ -18,7 +18,10 @@ namespace DocShelf.Desktop
         private const double COMPACT_HOME_WIDTH = 550;
         private bool _homeRequested;
 
-        private sealed record HomeDocumentRow(DocumentLibraryEntry Entry, string? Details, string? ActiveTag = null);
+        private sealed record HomeDocumentRow(DocumentLibraryEntry Entry, string? Details, string? ActiveTag = null, bool HasUnreadUpdate = false)
+        {
+            public string? UpdateHelpText => HasUnreadUpdate ? AppText.Get("UiUnreadDocumentUpdate") : null;
+        }
 
         private sealed class HomeWorkspaceRow : INotifyPropertyChanged
         {
@@ -152,7 +155,7 @@ namespace DocShelf.Desktop
 
             HomeDocumentRow[] standalone = STANDALONE_DOCUMENTS.Where(entry => GetWorkspaceFor(entry.Path) is null)
                 .Select(entry => new HomeDocumentRow(entry, null, !IsSettingsOrSupportOpen && string.Equals(entry.Path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase)
-                    ? "Active" : null)).ToArray();
+                    ? "Active" : null, UNREAD_DOCUMENT_UPDATES.ContainsKey(entry.Path))).ToArray();
             _standaloneDocumentsList.ItemsSource = standalone;
             _standaloneEmptyTxt.IsVisible = standalone.Length == 0;
             _standaloneEmptyTxt.Text = !_documentLibraryInitialized ? AppText.Get("UiLoading")

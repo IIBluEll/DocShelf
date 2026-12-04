@@ -50,6 +50,7 @@ namespace DocShelf.Desktop
             PREVIEW.ShortcutPressed += OnPreviewShortcutActioned;
             RELOAD_TIMER = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             RELOAD_TIMER.Tick += OnReloadTimerTickActioned;
+            InitializeDocumentUpdates();
             _documentTabList.ItemsSource = DOCUMENT_TABS;
             InitializeDocumentLibrary();
             AddHandler(KeyDownEvent, OnWindowKeyDownActioned, RoutingStrategies.Tunnel);
@@ -366,6 +367,7 @@ namespace DocShelf.Desktop
 
             _readyPage = page;
             tab.HasRendered = true;
+            ConfirmDocumentUpdate(tab.Path);
             UpdateOutlineSelection(tab.Position);
             _findDocumentBtn.IsEnabled = !IsSettingsOrSupportOpen;
             UpdateExportControls();
@@ -479,6 +481,9 @@ namespace DocShelf.Desktop
             _loadCancellation?.Cancel();
             RELOAD_TIMER.Stop();
             _watcher?.Dispose();
+            DOCUMENT_UPDATE_TIMER.Stop();
+            DOCUMENT_UPDATE_NOTICE_TIMER.Stop();
+            SynchronizeDocumentUpdateWatchers();
             RememberDocumentReadingPosition(_activeDocumentTab);
             SaveDocumentLibrary();
             SaveDocumentSession();

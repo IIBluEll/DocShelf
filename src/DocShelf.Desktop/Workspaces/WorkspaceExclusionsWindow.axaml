@@ -3,7 +3,7 @@
         <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="{DynamicResource UiExcludedFoldersDescription}" />
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="{DynamicResource UiCancel}" IsCancel="True" MinWidth="64" Margin="0,0,8,0" />
+                <Button Content="{DynamicResource UiCancel}" IsCancel="True" Click="OnCancelActioned" MinWidth="64" Margin="0,0,8,0" />
                 <Button Content="{DynamicResource UiApply}" IsDefault="True" MinWidth="64" Click="OnApplyActioned" />
             </StackPanel>
             <Button Content="{DynamicResource UiRestoreDefaults}" HorizontalAlignment="Left" Padding="8,4" Click="OnRestoreDefaultsActioned" />

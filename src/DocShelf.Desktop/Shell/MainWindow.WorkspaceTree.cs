@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Controls.Primitives;
@@ -37,6 +38,8 @@ namespace DocShelf.Desktop
             if (refreshSnapshots)
             {
                 RefreshWorkspaceSnapshots();
+                ForgetUntrackedDocumentUpdates();
+                SynchronizeDocumentUpdateWatchers();
             }
             RefreshHomeWorkspaces();
             UpdateHomeDocumentLists();
@@ -102,6 +105,7 @@ namespace DocShelf.Desktop
                     }
                     UpdateHomeWorkspaceCount(path, snapshot);
                 }
+                ForgetUntrackedDocumentUpdates();
             }
             catch (OperationCanceledException) when (request.IsCancellationRequested)
             {
@@ -210,8 +214,50 @@ namespace DocShelf.Desktop
                 item.Items.Add(CreateWorkspaceMessage(entry.IsRoot ? "UiScanningDocuments" : "UiExpandToSeeDocuments"));
                 item.Expanded += OnWorkspaceExpandedActioned;
             }
+            else
+            {
+                SetWorkspaceDocumentBadge(item, entry.Path);
+                item.AddHandler(PointerPressedEvent, OnWorkspaceDocumentPointerPressedActioned, RoutingStrategies.Tunnel);
+            }
 
             return item;
+        }
+
+        private void UpdateWorkspaceDocumentBadge(string path)
+        {
+            foreach (TreeViewItem root in _workspaceTree.Items.OfType<TreeViewItem>())
+            {
+                if (root.Tag is WorkspaceEntry entry && LocalDocumentPaths.IsWithin(entry.Path, path)
+                    && FindVisibleWorkspaceDocument(root, path) is { } item)
+                {
+                    SetWorkspaceDocumentBadge(item, path);
+                }
+            }
+        }
+
+        private void SetWorkspaceDocumentBadge(TreeViewItem item, string path)
+        {
+            bool unread = UNREAD_DOCUMENT_UPDATES.ContainsKey(path);
+            item.Classes.Set("UnreadDocumentUpdate", unread);
+            if (unread)
+            {
+                item.SetResourceReference(AutomationProperties.HelpTextProperty, "UiUnreadDocumentUpdate");
+            }
+            else
+            {
+                item.ClearValue(AutomationProperties.HelpTextProperty);
+            }
+        }
+
+        private async void OnWorkspaceDocumentPointerPressedActioned(object? sender, PointerPressedEventArgs eventArgs)
+        {
+            if (sender is TreeViewItem { IsSelected: true, Tag: WorkspaceEntry entry } item
+                && eventArgs.GetCurrentPoint(item).Properties.IsLeftButtonPressed && UNREAD_DOCUMENT_UPDATES.ContainsKey(entry.Path)
+                && string.Equals(CurrentDocumentPath, entry.Path, StringComparison.OrdinalIgnoreCase))
+            {
+                eventArgs.Handled = true;
+                await ConfirmActiveDocumentUpdate_async();
+            }
         }
 
         private void OnWorkspaceExpandedActioned(object? sender, RoutedEventArgs eventArgs)
@@ -282,6 +328,10 @@ namespace DocShelf.Desktop
                         {
                             item.Header = entry.Name;
                             item.Tag = entry;
+                        }
+                        if (!entry.IsDirectory)
+                        {
+                            SetWorkspaceDocumentBadge(item, entry.Path);
                         }
                         int oldIndex = items.IndexOf(item);
                         if (oldIndex == index)

@@ -142,6 +142,7 @@ namespace DocShelf.Desktop
                 RefreshHomeWorkspaces();
                 ResetWorkspaceSearchResults();
                 UpdateHomeDocumentLists();
+                UpdateDocumentUpdateNotice();
             }
 
             if (previous.ShowToc != settings.ShowToc)
@@ -150,11 +151,21 @@ namespace DocShelf.Desktop
                 UpdateTocVisibility();
             }
 
-            if (previous.AutoRefresh != settings.AutoRefresh && CurrentDocumentPath is { } path)
+            if (previous.AutoRefresh != settings.AutoRefresh)
             {
                 RELOAD_TIMER.Stop();
-                StartWatching(path);
-                UpdateDocumentStatus();
+                DOCUMENT_UPDATE_TIMER.Stop();
+                PENDING_DOCUMENT_UPDATES.Clear();
+                if (!settings.AutoRefresh)
+                {
+                    HideDocumentUpdateNotice();
+                }
+                SynchronizeDocumentUpdateWatchers();
+                if (CurrentDocumentPath is { } path)
+                {
+                    StartWatching(path);
+                    UpdateDocumentStatus();
+                }
             }
             return languageChanged;
         }

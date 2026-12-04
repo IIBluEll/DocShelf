@@ -5,7 +5,7 @@
         <TextBlock Text="{DynamicResource UiWorkspaceDefaultNameHint}" Foreground="{DynamicResource ReaderMuted}" TextWrapping="Wrap" Margin="0,8,0,0" />
         <TextBlock x:Name="_workspacePathTxt" Foreground="{DynamicResource ReaderMuted}" TextTrimming="CharacterEllipsis" Margin="0,5,0,0" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="{DynamicResource UiCancel}" IsCancel="True" MinWidth="66" Margin="0,0,6,0" Classes="ReaderOutlineButton" />
+            <Button Content="{DynamicResource UiCancel}" IsCancel="True" Click="OnCancelActioned" MinWidth="66" Margin="0,0,6,0" Classes="ReaderOutlineButton" />
             <Button Content="{DynamicResource UiSave}" IsDefault="True" Click="OnSaveActioned" MinWidth="70" Classes="ReaderPrimaryButton" />
         </StackPanel>
     </StackPanel>

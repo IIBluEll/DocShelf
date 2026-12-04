@@ -32,6 +32,8 @@ namespace DocShelf.Desktop
             _exclusionErrorTxt.Text = string.Empty;
         }
 
+        private void OnCancelActioned(object sender, RoutedEventArgs eventArgs) => Close(false);
+
         private void OnApplyActioned(object sender, RoutedEventArgs eventArgs)
         {
             string[] names = (_excludedFoldersInput.Text ?? string.Empty)

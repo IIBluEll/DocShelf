@@ -36,6 +36,8 @@ namespace DocShelf.Desktop
             _workspaceNameInput.SelectAll();
         }
 
+        private void OnCancelActioned(object sender, RoutedEventArgs eventArgs) => Close(false);
+
         private void OnSaveActioned(object sender, RoutedEventArgs eventArgs)
         {
             string? name = RegisteredWorkspace.NormalizeName(_workspaceNameInput.Text);

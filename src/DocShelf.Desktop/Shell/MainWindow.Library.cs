@@ -109,6 +109,7 @@ namespace DocShelf.Desktop
             }
 
             UpdateDocumentLibraryControls();
+            SynchronizeDocumentUpdateWatchers();
             SaveDocumentLibrary();
         }
 
@@ -156,6 +157,7 @@ namespace DocShelf.Desktop
             {
                 STANDALONE_DOCUMENTS.Insert(0, entry);
                 _standaloneDocumentsDirty = true;
+                SynchronizeDocumentUpdateWatchers();
             }
 
             if (FindLibraryEntry(FAVORITE_DOCUMENTS, tab.Path) is { } favorite)
@@ -234,7 +236,7 @@ namespace DocShelf.Desktop
                 }
                 else
                 {
-                    CloseSettingsOrSupport();
+                    await ConfirmActiveDocumentUpdate_async();
                 }
                 return;
             }
@@ -253,6 +255,8 @@ namespace DocShelf.Desktop
 
             STANDALONE_DOCUMENTS.Remove(entry);
             _standaloneDocumentsDirty = true;
+            ForgetUntrackedDocumentUpdates();
+            SynchronizeDocumentUpdateWatchers();
             UpdateHomeDocumentLists();
             SaveDocumentLibrary();
         }

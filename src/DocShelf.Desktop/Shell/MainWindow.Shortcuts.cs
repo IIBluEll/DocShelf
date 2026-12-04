@@ -67,6 +67,7 @@ namespace DocShelf.Desktop
 
             switch (key)
             {
+                case "f": await OpenDocumentFind_async(); break;
                 case "o": await OpenFilePicker_async(); break;
                 case "k": FocusWorkspaceSearch(); break;
                 case "b": ToggleWorkspaceSidebar(); break;

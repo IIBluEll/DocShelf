@@ -441,6 +441,7 @@ namespace DocShelf.Desktop
         private void OnRefreshWorkspaceActioned(object sender, RoutedEventArgs eventArgs)
         {
             RefreshWorkspaceSnapshots(refreshExisting: true);
+            SynchronizeDocumentUpdateWatchers();
         }
 
         private async void OnWorkspaceSelectionChangedActioned(object sender, SelectionChangedEventArgs eventArgs)

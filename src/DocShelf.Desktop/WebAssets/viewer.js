@@ -502,7 +502,7 @@
         const key = event.key.toLowerCase();
         if (primary && !event.altKey && !event.shiftKey && key === "f") {
             event.preventDefault();
-            if (!event.repeat) openFind("");
+            if (!event.repeat) post({ type: "shortcut", key: "f" });
         } else if ((!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && key === "f5")
             || (primary && !event.altKey && (key === "tab" || (!event.shiftKey && ["o", "k", "b", "w"].includes(key))
                 || (event.shiftKey && key === "t")))) {

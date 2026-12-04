@@ -24,10 +24,7 @@ namespace DocShelf.Desktop
         public double ContentHeight => (Landscape ? PaperWidth : PaperHeight) - MarginTop - MarginBottom;
     }
 
-    internal enum HTML_EXPORT_THEME { CURRENT_DOCUMENT, LIGHT, DARK }
-
-    internal sealed record DocumentExportRequest(string Destination, PdfExportOptions? Pdf, HTML_EXPORT_THEME HtmlTheme,
-        bool KeepCodeHighlight, bool Overwrite);
+    internal sealed record DocumentExportRequest(string Destination, PdfExportOptions? Pdf, bool KeepCodeHighlight, bool Overwrite);
 
     public partial class DocumentExportWindow : Window
     {
@@ -58,7 +55,6 @@ namespace DocShelf.Desktop
         private void OnFormatChangedActioned(object sender, RoutedEventArgs eventArgs)
         {
             _pdfOptionsPanel.IsVisible = IsPdf;
-            _htmlThemePanel.IsVisible = _htmlFormatBtn.IsChecked == true;
             _fileNameInput.Text = ApplyFileExtension(_fileNameInput.Text ?? string.Empty, keepHtm: false);
             _validationTxt.IsVisible = false;
         }
@@ -129,13 +125,7 @@ namespace DocShelf.Desktop
                 return;
             }
 
-            HTML_EXPORT_THEME htmlTheme = _htmlThemeDrop.SelectedIndex switch
-            {
-                1 => HTML_EXPORT_THEME.LIGHT,
-                2 => HTML_EXPORT_THEME.DARK,
-                _ => HTML_EXPORT_THEME.CURRENT_DOCUMENT
-            };
-            Request = new DocumentExportRequest(destination, pdf, htmlTheme, _highlightCheck.IsChecked == true, overwrite);
+            Request = new DocumentExportRequest(destination, pdf, _highlightCheck.IsChecked == true, overwrite);
             Close(true);
         }
 

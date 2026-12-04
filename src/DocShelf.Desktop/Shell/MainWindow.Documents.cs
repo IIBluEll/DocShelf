@@ -88,6 +88,7 @@ namespace DocShelf.Desktop
             }
 
             _activeDocumentTab = tab;
+            BeginDocumentUpdateConfirmation(tab.Path);
             _recordRecentOnReady = true;
             _pendingFindTerm = findTerm;
             _displayedPage = null;
@@ -159,7 +160,7 @@ namespace DocShelf.Desktop
 
             if (tab == _activeDocumentTab)
             {
-                CloseSettingsOrSupport();
+                await ConfirmActiveDocumentUpdate_async();
             }
             else
             {
@@ -348,6 +349,7 @@ namespace DocShelf.Desktop
             _watcher = null;
             RememberDocumentReadingPosition(_activeDocumentTab);
             _activeDocumentTab = null;
+            _documentUpdateBeingOpened = null;
             _recordRecentOnReady = false;
             _pendingFindTerm = null;
             _displayedPage = null;

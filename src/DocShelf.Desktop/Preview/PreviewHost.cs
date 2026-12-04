@@ -165,6 +165,12 @@ namespace DocShelf.Desktop
 
         public async Task OpenFindBar_async(string findTerm)
         {
+            if (OperatingSystem.IsWindows() && BROWSER.TryGetPlatformHandle() is IWindowsWebView2PlatformHandle windows &&
+                await WindowsWebViewFeatures.TryOpenFindBar_async(windows, findTerm))
+            {
+                return;
+            }
+
             string argument = JsonSerializer.Serialize(findTerm);
             await BROWSER.InvokeScript($"window.DocShelfView?.openFind({argument})");
         }
@@ -211,7 +217,13 @@ namespace DocShelf.Desktop
             {
                 ExportRenderResult result = await PrepareExport_async(id, page, keepCodeHighlight, layout, token);
                 EnsureExportPage(page, token);
-                if (OperatingSystem.IsMacOS() && BROWSER.TryGetPlatformHandle() is IAppleWKWebViewPlatformHandle apple)
+                var platformHandle = BROWSER.TryGetPlatformHandle();
+                if (OperatingSystem.IsWindows() && platformHandle is IWindowsWebView2PlatformHandle windows)
+                {
+                    await WindowsWebViewFeatures.PrintPdf_async(windows, options, outputPath);
+                    EnsureExportPage(page, token);
+                }
+                else if (OperatingSystem.IsMacOS() && platformHandle is IAppleWKWebViewPlatformHandle apple)
                 {
                     MacPdfPrinter.Save(apple, options, outputPath);
                 }

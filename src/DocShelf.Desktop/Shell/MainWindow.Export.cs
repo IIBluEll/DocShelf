@@ -95,9 +95,7 @@ namespace DocShelf.Desktop
         private async Task<(int MissingImages, int FailedDiagrams)> ExportHtml_async(
             PreviewPage page, DocumentTab tab, DocumentExportRequest request, CancellationToken token)
         {
-            DocumentAppearance appearance = request.HtmlTheme == HTML_EXPORT_THEME.CURRENT_DOCUMENT
-                ? GetDocumentAppearance()
-                : DocumentAppearance.From(_appearanceSettings with { Style = DOCUMENT_STYLE.CLEAN }, request.HtmlTheme == HTML_EXPORT_THEME.DARK);
+            DocumentAppearance appearance = GetDocumentAppearance();
             HtmlExportBody body = await PREVIEW.PrepareHtmlExport_async(page, request.KeepCodeHighlight, token);
             EnsureDocumentExportPage(page, tab, token);
             int missingImages = await HtmlDocumentExporter.Save_async(

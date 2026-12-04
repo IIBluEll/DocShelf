@@ -1,5 +1,19 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="DocShelf.Desktop.DocumentExportWindow" Title="{DynamicResource UiExportDocument}" Width="580" SizeToContent="Height" CanResize="False" WindowDecorations="None" TransparencyLevelHint="Transparent" ShowInTaskbar="False" WindowStartupLocation="CenterOwner" Background="Transparent" Foreground="{DynamicResource ReaderText}" FontFamily="Segoe UI, Malgun Gothic, .AppleSystemUIFont, Apple SD Gothic Neo" FontSize="14">
-    <Grid Margin="15">
+    <Window.Styles>
+        <Style Selector="TextBox.ExportPathInput">
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="CheckBox:checked /template/ Path#CheckMark">
+            <Setter Property="Stroke" Value="{DynamicResource ReaderSurface}" />
+            <Setter Property="StrokeThickness" Value="1.6" />
+            <Setter Property="Width" Value="9" />
+            <Setter Property="Height" Value="7" />
+        </Style>
+    </Window.Styles>
+    <Grid Margin="15" TextOptions.TextRenderingMode="Antialias">
         <Border Background="{DynamicResource ReaderSurface}" CornerRadius="13">
             <Border.Effect>
                 <DropShadowEffect Color="#202030" BlurRadius="21" OffsetY="4" Opacity="0.38" />
@@ -10,10 +24,10 @@
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,2">
                     <Button DockPanel.Dock="Right" Content="×" FontSize="20" Width="30" Height="30" Padding="0" VerticalAlignment="Top"
                             Click="OnCancelActioned" AutomationProperties.Name="{DynamicResource UiClose}" />
-                    <Path DockPanel.Dock="Left" Data="{StaticResource ReaderIconDownload}" Classes="ReaderIcon"
-                           Width="24" Height="24" Stroke="{DynamicResource ReaderAccent}" Margin="2,0,13,0" />
+                    <ContentControl DockPanel.Dock="Left" Content="&#xE896;" Tag="{StaticResource ReaderIconDownload}" Classes="ReaderSymbol"
+                                    FontSize="24" Foreground="{DynamicResource ReaderAccent}" Margin="2,0,13,0" />
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource UiExportDocument}" FontSize="20" FontWeight="Bold" />
+                        <TextBlock Text="{DynamicResource UiExportDocument}" FontSize="20" FontWeight="Bold" LineHeight="26" />
                         <TextBlock Text="{DynamicResource UiExportDescription}" Margin="0,2,0,0" Classes="ExportDetail" />
                     </StackPanel>
                 </DockPanel>
@@ -46,31 +60,22 @@
                                 </RadioButton>
                             </UniformGrid>
                         </DockPanel>
-                        <DockPanel x:Name="_htmlThemePanel" IsVisible="False" Margin="0,8,0,0">
-                            <Label DockPanel.Dock="Left" Content="{DynamicResource UiHtmlExportTheme}" Target="{Binding #_htmlThemeDrop}"
-                                   Width="100" Padding="0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource ReaderText}" />
-                            <ComboBox x:Name="_htmlThemeDrop" Classes="ReaderComboBox" SelectedIndex="0"
-                                      AutomationProperties.Name="{DynamicResource UiHtmlExportTheme}">
-                                <ComboBoxItem Content="{DynamicResource UiHtmlCurrentTheme}" />
-                                <ComboBoxItem Content="{DynamicResource UiLight}" />
-                                <ComboBoxItem Content="{DynamicResource UiDark}" />
-                            </ComboBox>
-                        </DockPanel>
                         <Border Classes="ExportDivider" />
                         <DockPanel Margin="0,0,0,8">
                             <Label DockPanel.Dock="Left" Content="{DynamicResource UiFileName}" Target="{Binding ElementName=_fileNameInput}" Width="100" Padding="0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource ReaderText}" />
-                            <TextBox x:Name="_fileNameInput" MinHeight="30" VerticalContentAlignment="Center" />
+                            <TextBox x:Name="_fileNameInput" Classes="ExportPathInput" />
                         </DockPanel>
                         <DockPanel>
                             <Label DockPanel.Dock="Left" Content="{DynamicResource UiSaveLocation}" Target="{Binding ElementName=_folderInput}" Width="100" Padding="0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource ReaderText}" />
                             <Button DockPanel.Dock="Right" Content="{DynamicResource UiBrowse}" Margin="8,0,0,0" MinHeight="30" Click="OnBrowseFolderActioned" Classes="ReaderOutlineButton" />
-                            <TextBox x:Name="_folderInput" MinHeight="30" VerticalContentAlignment="Center" />
+                            <TextBox x:Name="_folderInput" Classes="ExportPathInput" />
                         </DockPanel>
                         <Border Classes="ExportDivider" />
                         <CheckBox x:Name="_highlightCheck" Content="{DynamicResource UiKeepSyntaxHighlighting}" IsChecked="True"
                                   Foreground="{DynamicResource ReaderText}" />
                         <TextBlock Text="{DynamicResource UiKeepSyntaxHighlightingHint}" Margin="24,2,0,0" Classes="ExportDetail" />
-                        <Expander x:Name="_pdfOptionsPanel" Classes="ReaderExpander" Header="{DynamicResource UiPdfOptions}" Margin="0,10,0,0" Foreground="{DynamicResource ReaderMuted}">
+                        <Expander x:Name="_pdfOptionsPanel" Classes="ReaderExpander" Header="{DynamicResource UiPdfOptions}" MinHeight="0"
+                                  HorizontalAlignment="Stretch" Margin="0,8,0,0" Foreground="{DynamicResource ReaderMuted}">
                             <StackPanel Margin="2,7,2,0">
                                 <Grid Margin="0,0,0,16">
                                     <Grid.ColumnDefinitions>
