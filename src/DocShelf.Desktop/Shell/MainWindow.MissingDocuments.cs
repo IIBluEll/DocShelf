@@ -80,6 +80,7 @@ namespace DocShelf.Desktop
                 }
                 UNREAD_DOCUMENT_UPDATES.Remove(path);
                 PENDING_DOCUMENT_UPDATES.Remove(path);
+                LOCAL_DOCUMENT_SAVES.Remove(path);
             }
 
             if (results.Any(result => paths.Contains(result.Path)))

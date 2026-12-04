@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using Avalonia.Platform.Storage;
 using System;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 
 namespace DocShelf.Desktop
@@ -16,7 +17,11 @@ namespace DocShelf.Desktop
     public partial class MainWindow
     {
         private const double COMPACT_HOME_WIDTH = 550;
+        private static readonly string QUICK_START_PATH = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Guide", "Quick-Start.md"));
         private bool _homeRequested;
+
+        private static bool IsQuickStartDocument(string? path) => string.Equals(path, QUICK_START_PATH,
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
         private sealed record HomeDocumentRow(DocumentLibraryEntry Entry, string? Details, string? ActiveTag = null, bool HasUnreadUpdate = false)
         {
@@ -60,6 +65,11 @@ namespace DocShelf.Desktop
                 UpdateDocumentControls();
                 UpdateDocumentLibraryControls();
             }
+        }
+
+        private async void OnOpenQuickStartActioned(object? sender, RoutedEventArgs eventArgs)
+        {
+            await OpenDocument_async(QUICK_START_PATH, Path.GetDirectoryName(QUICK_START_PATH));
         }
 
         private void OnHomeContentSizeChangedActioned(object sender, SizeChangedEventArgs eventArgs)

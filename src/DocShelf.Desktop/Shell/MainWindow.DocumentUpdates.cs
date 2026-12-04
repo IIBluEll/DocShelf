@@ -242,9 +242,20 @@ namespace DocShelf.Desktop
             bool checkMissing = _checkMissingDocuments;
             _checkMissingDocuments = false;
             var changed = new List<string>();
-            foreach ((string path, long revision) in PENDING_DOCUMENT_UPDATES.OrderBy(entry => entry.Value))
+            foreach ((string path, long revision) in PENDING_DOCUMENT_UPDATES.OrderBy(entry => entry.Value).ToArray())
             {
-                if (!IsKnownUpdateDocument(path) || !File.Exists(path))
+                bool isLocalSave = await IsLocalDocumentSave_async(path);
+                if (_isClosed)
+                {
+                    return;
+                }
+                if (!PENDING_DOCUMENT_UPDATES.TryGetValue(path, out long currentRevision) || currentRevision != revision)
+                {
+                    continue;
+                }
+
+                PENDING_DOCUMENT_UPDATES.Remove(path);
+                if (isLocalSave || !IsKnownUpdateDocument(path) || !File.Exists(path))
                 {
                     continue;
                 }
@@ -262,7 +273,6 @@ namespace DocShelf.Desktop
                     }
                 }
             }
-            PENDING_DOCUMENT_UPDATES.Clear();
             if (changed.Count > 0)
             {
                 UpdateHomeDocumentLists();
@@ -277,6 +287,36 @@ namespace DocShelf.Desktop
             {
                 await RemoveMissingDocuments_async();
             }
+        }
+
+        private async Task<bool> IsLocalDocumentSave_async(string path)
+        {
+            if (!LOCAL_DOCUMENT_SAVES.TryGetValue(path, out var save))
+            {
+                return false;
+            }
+
+            try
+            {
+                string currentHash = await MarkdownEditFile.ReadHash_async(path, save.Root);
+                if (!LOCAL_DOCUMENT_SAVES.TryGetValue(path, out var currentSave))
+                {
+                    return false;
+                }
+                if (currentSave.Hash == currentHash)
+                {
+                    return true;
+                }
+                if (currentSave == save)
+                {
+                    LOCAL_DOCUMENT_SAVES.Remove(path);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
+
+            return false;
         }
 
         private long? GetDocumentUpdateRevision(string path)

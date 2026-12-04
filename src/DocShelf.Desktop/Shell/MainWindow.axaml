@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:web="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.WebView" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="DocShelf.Desktop.MainWindow" Title="DocShelf" Width="1200" Height="760" MinWidth="740" MinHeight="440" WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="0" Icon="avares://DocShelf.Desktop/Assets/DocShelf.png" Background="{DynamicResource ReaderChrome}" Foreground="{DynamicResource ReaderText}" FontFamily="Segoe UI, Malgun Gothic, .AppleSystemUIFont, Apple SD Gothic Neo" FontSize="14" Loaded="OnWindowLoadedActioned">
+<Window xmlns="https://github.com/avaloniaui" xmlns:web="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.WebView" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="DocShelf.Desktop.MainWindow" Title="DocShelf" Width="1200" Height="760" MinWidth="740" MinHeight="440" WindowState="Maximized" WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="0" Icon="avares://DocShelf.Desktop/Assets/DocShelf.png" Background="{DynamicResource ReaderChrome}" Foreground="{DynamicResource ReaderText}" FontFamily="Segoe UI, Malgun Gothic, .AppleSystemUIFont, Apple SD Gothic Neo" FontSize="14" Loaded="OnWindowLoadedActioned">
     <Window.Resources>
         <DataTemplate x:Key="LibraryDocumentTemplate">
             <Button CommandParameter="{Binding}" Classes="ShellRowButton" Click="OnOpenLibraryDocumentActioned" ToolTip.Tip="{Binding Details}">
@@ -63,7 +63,7 @@
             <StackPanel Grid.Column="3" Orientation="Horizontal">
                 <Button Classes="CaptionButton" AutomationProperties.Name="{DynamicResource UiMinimize}"
                         ToolTip.Tip="{DynamicResource UiMinimize}" Click="OnMinimizeWindowActioned">
-                    <Border Width="13" Height="1.5" CornerRadius="1" Background="{DynamicResource ReaderAccent}" />
+                    <Border Width="10" Height="1.2" Background="{DynamicResource ReaderAccent}" />
                 </Button>
                 <Button x:Name="_maximizeWindowBtn" Classes="CaptionButton" AutomationProperties.Name="{DynamicResource UiMaximize}"
                         ToolTip.Tip="{DynamicResource UiMaximize}" Click="OnMaximizeWindowActioned">
@@ -126,6 +126,12 @@
                 </StackPanel>
                 <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,1,0,0" Margin="12,0" Padding="0,8">
                     <StackPanel>
+                        <Button Click="OnOpenQuickStartActioned" AutomationProperties.Name="{DynamicResource UiQuickStart}" Classes="ShellRowButton">
+                            <DockPanel>
+                                <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol AccentIcon" Content="&#xE946;" Tag="{StaticResource ReaderIconInfo}" />
+                                <TextBlock Text="{DynamicResource UiQuickStart}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </Button>
                         <Button x:Name="_settingsNavBtn" Click="OnOpenReaderSettingsActioned" AutomationProperties.Name="{DynamicResource UiSettings}" Classes="ShellRowButton">
                             <DockPanel>
                                 <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol AccentIcon" Content="&#xE713;" Tag="{StaticResource ReaderIconSettings}" />
@@ -179,6 +185,22 @@
                 <ScrollViewer Classes="ReaderSidebarScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,0,12,8">
                     <StackPanel>
                         <Border Classes="ShellDivider" />
+                        <Expander Header="{DynamicResource UiFavorites}" Classes="ReaderExpander" Margin="7,0,0,0" Foreground="{DynamicResource ReaderMuted}">
+                            <StackPanel>
+                                <TextBlock x:Name="_favoriteDocumentsEmptyTxt" Margin="6,4" Classes="ShellEmptyText" />
+                                <ItemsControl x:Name="_favoriteDocumentsList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="×" Padding="6,1" AutomationProperties.Name="{DynamicResource UiRemoveFavorite}" CommandParameter="{Binding}" ToolTip.Tip="{DynamicResource UiRemoveFavorite}" Click="OnRemoveFavoriteDocumentMenuActioned" />
+                                                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LibraryDocumentTemplate}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Expander>
+                        <Border Classes="ShellDivider" />
                         <DockPanel Margin="8,1,3,3" MinHeight="25">
                             <Button x:Name="_refreshWorkspaceBtn" DockPanel.Dock="Right" Content="↻" Padding="5,0" FontSize="19"
                                     Foreground="{DynamicResource ReaderAccent}" AutomationProperties.Name="{DynamicResource UiRefreshWorkspaceTree}"
@@ -214,21 +236,6 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Expander Header="{DynamicResource UiFavorites}" Classes="ReaderExpander" Margin="7,10,0,0" Foreground="{DynamicResource ReaderMuted}">
-                            <StackPanel>
-                                <TextBlock x:Name="_favoriteDocumentsEmptyTxt" Margin="6,4" Classes="ShellEmptyText" />
-                                <ItemsControl x:Name="_favoriteDocumentsList">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <DockPanel>
-                                                <Button DockPanel.Dock="Right" Content="×" Padding="6,1" AutomationProperties.Name="{DynamicResource UiRemoveFavorite}" CommandParameter="{Binding}" ToolTip.Tip="{DynamicResource UiRemoveFavorite}" Click="OnRemoveFavoriteDocumentMenuActioned" />
-                                                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LibraryDocumentTemplate}" />
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Expander>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
@@ -277,6 +284,8 @@
                                 </StackPanel>
                             </Border>
                             <Border Width="1" Background="{DynamicResource ReaderBorder}" Margin="9,3" />
+                            <Button x:Name="_editDocumentBtn" Content="{DynamicResource UiEditDocument}" Margin="0,0,7,0" Padding="10,2"
+                                    VerticalAlignment="Stretch" IsVisible="False" IsEnabled="False" Click="OnEditDocumentActioned" Classes="ReaderOutlineButton" />
                             <Button x:Name="_exportBtn" Content="{DynamicResource UiExport}" Padding="10,2" MinWidth="71" VerticalAlignment="Stretch" IsEnabled="False" Click="OnExportDocumentActioned" Classes="ReaderOutlineButton" />
                         </StackPanel>
                     </StackPanel>

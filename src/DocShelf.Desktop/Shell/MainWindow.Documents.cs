@@ -421,20 +421,22 @@ namespace DocShelf.Desktop
             }
 
             UpdateDocumentControls();
-            return session?.ActivePath is { } activePath ? FindDocumentTab(activePath) ?? DOCUMENT_TABS.FirstOrDefault() : null;
+            return FindDocumentTab(session?.ActivePath);
         }
 
         private void SaveDocumentSession()
         {
-            if (!_sessionLoaded && DOCUMENT_TABS.Count == 0)
+            var tabs = DOCUMENT_TABS.Where(tab => !IsQuickStartDocument(tab.Path))
+                .Select(tab => new SavedDocumentTab(tab.Path, tab.Mode, tab.Position)).ToArray();
+            if (!_sessionLoaded && tabs.Length == 0)
             {
                 return;
             }
 
             try
             {
-                var tabs = DOCUMENT_TABS.Select(tab => new SavedDocumentTab(tab.Path, tab.Mode, tab.Position)).ToArray();
-                SESSION_STORE.Save(new DocumentSession(CurrentDocumentPath, tabs));
+                string? activePath = IsQuickStartDocument(CurrentDocumentPath) ? null : CurrentDocumentPath;
+                SESSION_STORE.Save(new DocumentSession(activePath, tabs));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

@@ -1,0 +1,47 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DocShelf.Desktop.MarkdownEditWindow" Title="{DynamicResource UiEditMarkdown}" Width="840" Height="580"
+        MinWidth="500" MinHeight="330" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ReaderSurface}" Foreground="{DynamicResource ReaderText}"
+        FontFamily="Segoe UI, Malgun Gothic, .AppleSystemUIFont, Apple SD Gothic Neo" FontSize="14">
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Border Padding="20,16" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <ContentControl DockPanel.Dock="Left" Classes="ReaderSymbol" FontSize="22" Content="&#xE8A5;"
+                                Tag="{StaticResource ReaderIconFile}" Foreground="{DynamicResource ReaderAccent}" Margin="0,0,12,0" />
+                <TextBlock x:Name="_fileNameTxt" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+        <TextBox x:Name="_markdownInput" Grid.Row="1" Margin="20,16" Padding="14,11" CornerRadius="6"
+                 AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalAlignment="Stretch"
+                 FontFamily="Cascadia Mono, SF Mono, Consolas, Menlo, Malgun Gothic, Apple SD Gothic Neo" FontSize="14"
+                 AutomationProperties.Name="{DynamicResource UiMarkdownSource}" TextChanged="OnMarkdownTextChangedActioned"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+        <Border Grid.Row="2" Padding="20,12" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,1,0,0">
+            <StackPanel Spacing="10">
+                <TextBlock x:Name="_editErrorTxt" IsVisible="False" TextWrapping="Wrap" Foreground="{DynamicResource ReaderError}" />
+                <Border x:Name="_discardPanel" IsVisible="False" CornerRadius="6" Padding="12,9" Background="{DynamicResource ReaderInput}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{DynamicResource UiEditDiscardPrompt}" TextWrapping="Wrap" />
+                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="_continueEditingBtn" Content="{DynamicResource UiEditContinue}" Classes="ReaderOutlineButton" Click="OnContinueEditingActioned" />
+                            <Button Content="{DynamicResource UiEditDiscard}" Classes="ReaderOutlineButton" Click="OnDiscardEditsActioned" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="_editStateTxt" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12"
+                               Foreground="{DynamicResource ReaderMuted}" Margin="0,0,10,0" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="_saveCopyBtn" Content="{DynamicResource UiEditSaveCopy}" IsVisible="False"
+                                MinHeight="31" Classes="ReaderOutlineButton" Click="OnSaveEditCopyActioned" />
+                        <Button x:Name="_closeEditBtn" Content="{DynamicResource UiClose}" MinWidth="70" MinHeight="31"
+                                Classes="ReaderOutlineButton" Click="OnCloseEditActioned" />
+                        <Button x:Name="_saveEditBtn" Content="{DynamicResource UiSave}" MinWidth="82" MinHeight="31" IsEnabled="False"
+                                Classes="ReaderPrimaryButton" Click="OnSaveEditActioned" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

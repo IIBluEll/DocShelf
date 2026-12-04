@@ -98,6 +98,7 @@ namespace DocShelf.Desktop
         {
             _updatingControls = true;
             _languageDrop.SelectedIndex = (int)settings.Language;
+            _startupViewDrop.SelectedIndex = (int)settings.StartupView;
             THEME_CHOICES[(int)settings.Theme].IsChecked = true;
             ACCENT_CHOICES[(int)settings.Accent].IsChecked = true;
             _styleDrop.SelectedIndex = (int)settings.Style;
@@ -111,6 +112,7 @@ namespace DocShelf.Desktop
             _tocCheck.IsChecked = settings.ShowToc;
             _autoRefreshCheck.IsChecked = settings.AutoRefresh;
             _restoreSessionCheck.IsChecked = settings.RestoreSession;
+            _showFoldersWithoutDocumentsCheck.IsChecked = settings.ShowFoldersWithoutDocuments;
             _keepExportHighlightCheck.IsChecked = settings.KeepExportCodeHighlight;
             _updatingControls = false;
             OnDraftChanged();
@@ -121,6 +123,7 @@ namespace DocShelf.Desktop
             return new ReaderSettings
             {
                 Language = (APP_LANGUAGE)_languageDrop.SelectedIndex,
+                StartupView = (STARTUP_VIEW)_startupViewDrop.SelectedIndex,
                 Theme = (APP_THEME)Array.FindIndex(THEME_CHOICES, choice => choice.IsChecked == true),
                 Accent = (APP_ACCENT)Array.FindIndex(ACCENT_CHOICES, choice => choice.IsChecked == true),
                 Style = (DOCUMENT_STYLE)_styleDrop.SelectedIndex,
@@ -134,6 +137,7 @@ namespace DocShelf.Desktop
                 ShowToc = _tocCheck.IsChecked == true,
                 AutoRefresh = _autoRefreshCheck.IsChecked == true,
                 RestoreSession = _restoreSessionCheck.IsChecked == true,
+                ShowFoldersWithoutDocuments = _showFoldersWithoutDocumentsCheck.IsChecked == true,
                 KeepExportCodeHighlight = _keepExportHighlightCheck.IsChecked == true
             }.Normalize();
         }

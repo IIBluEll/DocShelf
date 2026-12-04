@@ -60,6 +60,13 @@
                         </DockPanel>
                         <TextBlock Text="{DynamicResource UiLanguageHint}" Margin="0,0,0,4" Classes="SettingDescription" />
                         <Border Classes="SettingSeparator" />
+                        <DockPanel Classes="SettingRow">
+                            <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiStartupView}" Classes="SettingLabel" />
+                            <ComboBox Classes="ReaderComboBox SettingsFont" x:Name="_startupViewDrop" AutomationProperties.Name="{DynamicResource UiStartupView}">
+                                <ComboBoxItem Content="{DynamicResource UiStartupHome}" />
+                                <ComboBoxItem Content="{DynamicResource UiStartupLastDocument}" />
+                            </ComboBox>
+                        </DockPanel>
                         <CheckBox x:Name="_restoreSessionCheck" Content="{DynamicResource UiRestoreSession}" Margin="0,5,0,4" />
                         <TextBlock Text="{DynamicResource UiRestoreSessionHint}" Margin="24,0,0,8" Classes="SettingDescription" />
                         <Border Classes="SettingSeparator" />
@@ -198,6 +205,8 @@
                     <StackPanel>
                         <TextBlock Text="{DynamicResource UiWorkspaces}" Classes="SettingTitle" />
                         <TextBlock Text="{DynamicResource UiManageWorkspacesHint}" Margin="0,0,0,8" Classes="SettingDescription" />
+                        <Border Classes="SettingSeparator" />
+                        <CheckBox x:Name="_showFoldersWithoutDocumentsCheck" Content="{DynamicResource UiShowFoldersWithoutDocuments}" Margin="0,5,0,4" />
                         <Border Classes="SettingSeparator" />
                         <WrapPanel Margin="0,3,0,8">
                             <Button x:Name="_addWorkspaceBtn" Content="{DynamicResource UiAdd}" Click="OnAddWorkspaceActioned" Margin="0,0,6,4" Classes="ReaderPrimaryButton" />

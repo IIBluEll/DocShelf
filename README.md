@@ -1,16 +1,69 @@
-DocShelf는 Windows와 macOS를 대상으로 프로젝트의 Markdown 문서를 읽는 로컬 앱입니다. 기존 파일을 그대로 열고, Codex나 다른 프로그램이 문서를 수정하면 읽던 위치에서 최신 내용을 확인할 수 있도록 합니다.
+# DocShelf
 
-Avalonia와 NativeWebView를 사용합니다. Windows에서는 WebView2, macOS에서는 WKWebView가 본문을 표시합니다.
+DocShelf는 Windows와 macOS에서 Markdown과 TXT 문서를 읽고 관리하는 로컬 앱입니다. 프로젝트마다 흩어진 기획서, 기술 문서, README를 폴더 단위로 모아 읽을 수 있습니다.
 
-## 배포 및 파일 열기
+Codex나 에디터에서 계속 수정하는 문서를 옆에 열어 두고 검토하거나, 읽는 도중 발견한 오타를 바로 고칠 때 사용할 수 있습니다. 파일은 원래 위치에서 열며, 문서는 계정 없이 로컬에서 처리합니다.
 
-| 플랫폼 | 패키지 빌드 | Markdown 파일 열기 |
-| --- | --- | --- |
-| Windows | PowerShell에서 `installer/Build-Installer.ps1`로 설치 프로그램을, `installer/Build-StorePackage.ps1`로 Store 제출용 MSIX를 만듭니다. | 설치 후 탐색기에서 `.md` 또는 `.markdown` 파일의 **연결 프로그램 → DocShelf**를 선택합니다. |
-| macOS | Mac에서 `bash installer/Build-MacApp.sh`로 앱 번들을 만듭니다. 다른 사용자에게 배포하려면 Developer ID 서명과 Apple 공증이 필요합니다. | Finder에서 `.md` 또는 `.markdown` 파일의 **다음으로 열기 → DocShelf**를 선택합니다. |
+## 핵심 기능과 사용법
 
-두 플랫폼에서 PDF로 내보낼 수 있으며, PDF 페이지 번호 옵션은 Windows에서 지원합니다.
+### 파일과 프로젝트 폴더 열기
 
-### Microsoft Store 제출 설명
+- 문서 하나를 보려면 **파일 열기**를 누르거나 파일을 홈 화면에 끌어 놓습니다. `.md`, `.markdown`, `.txt`를 열 수 있습니다.
+- 관련 문서를 함께 보려면 **워크스페이스 추가**를 누르고 프로젝트 폴더를 선택합니다. 등록한 폴더를 왼쪽 트리에서 펼쳐 문서를 엽니다.
 
-> DocShelf is an Avalonia desktop application that runs with the current user's permissions. It reads user-selected Markdown and text files, watches local documents for changes, and exports documents to user-selected locations. It does not request administrator access.
+![파일 열기, 워크스페이스 추가, 파일 끌어 놓기 버튼이 있는 홈](src/DocShelf.Desktop/Guide/images/home.png)
+
+### 문서 찾기와 읽기
+
+- 왼쪽 **검색**을 열고 검색어를 입력한 뒤 `Enter`를 눌러 파일 이름을 찾습니다. 본문을 검색하려면 **문서 내용에서 찾기**를 체크합니다.
+- **읽기**에서는 Markdown의 표, 코드 블록, Mermaid 다이어그램을 볼 수 있고, **원본**에서는 Markdown 문법이 포함된 텍스트를 확인할 수 있습니다.
+- 오른쪽 **문서 개요**에서 제목을 눌러 해당 위치로 이동합니다. 열어 둔 문서는 상단 탭에서 전환하고, 자주 보는 문서는 별표를 눌러 즐겨찾기에 추가합니다.
+
+![읽기·원본 전환과 오른쪽 문서 개요](src/DocShelf.Desktop/Guide/images/reader.png)
+
+### 자동 갱신과 변경 비교
+
+**파일 변경 시 자동 갱신**이 켜져 있으면 Codex나 다른 에디터에서 파일을 저장했을 때 읽던 위치를 유지하며 화면이 갱신됩니다.
+
+1. 문서 상단의 **변경 사항**을 누릅니다.
+2. 오른쪽 목록에서 바뀐 제목을 선택해 **이전 버전**과 **현재 문서**를 나란히 확인합니다.
+3. **문서로 돌아가기**를 눌러 읽기를 이어갑니다.
+
+![문서의 이전 버전과 현재 내용을 나란히 보여주는 변경 비교 화면](src/DocShelf.Desktop/Guide/images/changes.png)
+
+### Markdown 편집하기
+
+1. 문서 상단의 **편집**을 누릅니다.
+2. Markdown 원문을 고친 뒤 **저장**을 누르면 읽기 화면에 수정 내용이 반영됩니다.
+3. 편집 중 다른 프로그램에서 원본을 바꿨다면 **다른 이름으로 저장**으로 편집 내용을 별도 파일에 저장할 수 있습니다.
+
+![Markdown 원문과 저장 버튼이 있는 편집 창](src/DocShelf.Desktop/Guide/images/edit.png)
+
+### HTML·PDF로 내보내기
+
+1. 문서 상단의 **내보내기**를 누릅니다.
+2. 브라우저에서 열 문서는 **HTML**, 인쇄하거나 공유할 문서는 **PDF**를 선택합니다.
+3. **파일 이름**과 **저장 위치**를 지정하고 **내보내기**를 누릅니다.
+
+![PDF와 HTML 형식, 파일 이름, 저장 위치를 선택하는 내보내기 창](src/DocShelf.Desktop/Guide/images/export.png)
+
+### 시작 화면과 폴더 표시 설정
+
+- **설정 → 일반 → 시작 화면**에서 **홈 화면** 또는 **마지막으로 보던 문서**를 고릅니다. 기본값은 홈 화면입니다.
+- **설정 → 워크스페이스**에서 **문서가 없는 폴더도 표시**를 켜면 Markdown이나 TXT가 없는 폴더도 트리에 나타납니다. 탐색과 검색에서 제외할 폴더는 **제외 폴더**에서 지정합니다.
+
+![일반 설정의 시작 화면과 파일 변경 자동 갱신 옵션](src/DocShelf.Desktop/Guide/images/settings.png)
+
+![워크스페이스의 폴더 표시 옵션과 제외 폴더 버튼](src/DocShelf.Desktop/Guide/images/workspaces.png)
+
+앱을 사용하면서 도움말이 필요하면 왼쪽 아래 **시작 안내서**를 누르세요. [시작 안내서 보기](src/DocShelf.Desktop/Guide/Quick-Start.md)
+
+## 라이선스
+
+DocShelf는 MIT 라이선스로 배포되며 사용, 수정, 재배포할 수 있습니다. 소프트웨어의 사본이나 상당 부분에는 저작권 고지와 라이선스 내용을 포함해야 합니다. [라이선스 전문](LICENSE)
+
+Copyright (c) 2026 HyunminLee
+
+## 후원
+
+DocShelf가 문서를 읽고 검토하는 데 도움이 되었다면 Buy Me a Coffee에서 개발을 후원할 수 있습니다. [DocShelf 후원하기](https://buymeacoffee.com/hmlee4135)

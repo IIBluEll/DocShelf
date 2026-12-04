@@ -22,6 +22,7 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\DocShelf.png" />
     <None Update="WebAssets\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Guide\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

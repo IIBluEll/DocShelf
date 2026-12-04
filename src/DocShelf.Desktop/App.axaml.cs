@@ -1,9 +1,11 @@
 using System;
+using System.Threading;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 
 namespace DocShelf.Desktop
 {
@@ -33,6 +35,10 @@ namespace DocShelf.Desktop
             {
                 var window = new MainWindow();
                 desktop.MainWindow = window;
+                var documentRequests = new CancellationTokenSource();
+                desktop.Exit += (_, _) => documentRequests.Cancel();
+                _ = SingleInstance.ListenForDocuments_async(
+                    path => Dispatcher.UIThread.Post(async () => await window.OpenActivatedDocument_async(path)), documentRequests.Token);
                 if (this.TryGetFeature<IActivatableLifetime>() is { } activation)
                 {
                     activation.Activated += async (_, args) =>

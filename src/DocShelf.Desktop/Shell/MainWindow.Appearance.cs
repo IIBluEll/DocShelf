@@ -152,6 +152,11 @@ namespace DocShelf.Desktop
                 UpdateTocVisibility();
             }
 
+            if (previous.ShowFoldersWithoutDocuments != settings.ShowFoldersWithoutDocuments)
+            {
+                RefreshWorkspaceSnapshots(refreshExisting: true);
+            }
+
             if (previous.AutoRefresh != settings.AutoRefresh)
             {
                 RELOAD_TIMER.Stop();

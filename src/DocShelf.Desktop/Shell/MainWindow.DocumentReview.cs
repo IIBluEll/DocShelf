@@ -79,7 +79,7 @@ namespace DocShelf.Desktop
             string? error = null;
             try
             {
-                if (!page.IsPlainText)
+                if (!page.IsPlainText && !IsQuickStartDocument(page.DocumentPath))
                 {
                     await _pendingBaselineUpdate;
                     review = await Task.Run<DocumentReview?>(() =>
@@ -144,6 +144,7 @@ namespace DocShelf.Desktop
             _documentReviewBtn.IsVisible = showReader && (showReview || available?.Changes.Count > 0);
             _documentReviewBtn.Content = showReview ? AppText.Get("UiReviewBackToDocument")
                 : AppText.Format("UiReviewChanges", available?.Changes.Count ?? 0);
+            UpdateDocumentEditControls();
         }
 
         private async void OnDocumentReviewActioned(object sender, RoutedEventArgs eventArgs)

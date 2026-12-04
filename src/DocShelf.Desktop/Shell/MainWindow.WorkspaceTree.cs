@@ -89,11 +89,11 @@ namespace DocShelf.Desktop
             string[] paths = registeredPaths.Where(PENDING_WORKSPACE_SCANS.Contains).ToArray();
             if (paths.Length > 0)
             {
-                _ = LoadWorkspaceSnapshots_async(paths, _workspaceExclusions);
+                _ = LoadWorkspaceSnapshots_async(paths, _workspaceExclusions, _readerSettings.ShowFoldersWithoutDocuments);
             }
         }
 
-        private async Task LoadWorkspaceSnapshots_async(string[] paths, IReadOnlySet<string> exclusions)
+        private async Task LoadWorkspaceSnapshots_async(string[] paths, IReadOnlySet<string> exclusions, bool showFoldersWithoutDocuments)
         {
             using var request = new CancellationTokenSource();
             _workspaceScanCancellation = request;
@@ -105,7 +105,7 @@ namespace DocShelf.Desktop
                 {
                     WorkspaceSnapshot snapshot = await Task.Run(async () =>
                     {
-                        WorkspaceSnapshot scanned = WorkspaceStore.ScanDocuments(path, exclusions, request.Token);
+                        WorkspaceSnapshot scanned = WorkspaceStore.ScanDocuments(path, exclusions, showFoldersWithoutDocuments, request.Token);
                         IEnumerable<string> documents = scanned.Folders.Values.SelectMany(entries => entries)
                             .Where(entry => !entry.IsDirectory).Select(entry => entry.Path);
                         await InitializeDocumentBaselines_async(documents, path, request.Token);

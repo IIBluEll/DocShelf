@@ -102,7 +102,7 @@ namespace DocShelf.Desktop
             }
         }
 
-        public static WorkspaceSnapshot ScanDocuments(string root, IReadOnlySet<string> excludedDirectories, CancellationToken token)
+        public static WorkspaceSnapshot ScanDocuments(string root, IReadOnlySet<string> excludedDirectories, bool showFoldersWithoutDocuments, CancellationToken token)
         {
             var folders = new Dictionary<string, IReadOnlyList<WorkspaceEntry>>(StringComparer.Ordinal);
             var pending = new Stack<(string Path, IReadOnlyList<WorkspaceEntry>? Children)>();
@@ -151,7 +151,7 @@ namespace DocShelf.Desktop
                         visibleChildren.Add(child);
                     }
                 }
-                if (visibleChildren.Count > 0)
+                if (showFoldersWithoutDocuments || visibleChildren.Count > 0)
                 {
                     folders[folder.Path] = visibleChildren;
                 }

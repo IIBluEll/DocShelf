@@ -5,6 +5,7 @@ using System.Text.Json;
 namespace DocShelf.Desktop
 {
     internal enum APP_LANGUAGE { SYSTEM, KOREAN, ENGLISH }
+    internal enum STARTUP_VIEW { HOME, LAST_DOCUMENT }
     internal enum APP_THEME { SYSTEM, LIGHT, DARK }
     internal enum APP_ACCENT { PURPLE, BLUE, SKY, MINT, OLIVE, ORANGE, PINK, LILAC }
     internal enum DOCUMENT_STYLE { CLEAN, DEVELOPER, PAPER }
@@ -15,6 +16,7 @@ namespace DocShelf.Desktop
     internal sealed record ReaderSettings
     {
         public APP_LANGUAGE Language { get; init; } = APP_LANGUAGE.SYSTEM;
+        public STARTUP_VIEW StartupView { get; init; } = STARTUP_VIEW.HOME;
         public APP_THEME Theme { get; init; } = APP_THEME.SYSTEM;
         public APP_ACCENT Accent { get; init; } = APP_ACCENT.PURPLE;
         public DOCUMENT_STYLE Style { get; init; } = DOCUMENT_STYLE.CLEAN;
@@ -28,6 +30,7 @@ namespace DocShelf.Desktop
         public bool ShowToc { get; init; } = true;
         public bool AutoRefresh { get; init; } = true;
         public bool RestoreSession { get; init; } = true;
+        public bool ShowFoldersWithoutDocuments { get; init; }
         public bool KeepExportCodeHighlight { get; init; } = true;
 
         public ReaderSettings Normalize()
@@ -35,6 +38,7 @@ namespace DocShelf.Desktop
             return this with
             {
                 Language = Enum.IsDefined(Language) ? Language : APP_LANGUAGE.SYSTEM,
+                StartupView = Enum.IsDefined(StartupView) ? StartupView : STARTUP_VIEW.HOME,
                 Theme = Enum.IsDefined(Theme) ? Theme : APP_THEME.SYSTEM,
                 Accent = Enum.IsDefined(Accent) ? Accent : APP_ACCENT.PURPLE,
                 Style = Enum.IsDefined(Style) ? Style : DOCUMENT_STYLE.CLEAN,

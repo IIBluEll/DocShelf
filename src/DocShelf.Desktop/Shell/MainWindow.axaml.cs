@@ -29,19 +29,26 @@ namespace DocShelf.Desktop
         private WorkspaceTextMatch? _pendingWorkspaceMatch;
         private PreviewPage? _displayedPage;
         private PreviewPage? _readyPage;
+        private WindowState _lastVisibleWindowState = WindowState.Maximized;
         private bool _isClosed;
 
         public MainWindow()
         {
             InitializeReaderSettings();
             InitializeComponent();
+            ClosingBehavior = WindowClosingBehavior.OwnerAndChildWindows;
             PropertyChanged += (_, args) =>
             {
                 if (args.Property == WindowStateProperty)
                 {
+                    if (WindowState != WindowState.Minimized)
+                    {
+                        _lastVisibleWindowState = WindowState;
+                    }
                     UpdateMaximizeButton();
                 }
             };
+            UpdateMaximizeButton();
             PREVIEW = new PreviewHost(_documentWebView);
             PREVIEW.Ready += OnPreviewReadyActioned;
             PREVIEW.Failed += OnPreviewFailedActioned;
@@ -80,6 +87,10 @@ namespace DocShelf.Desktop
             await _startupCompleted.Task;
             if (!_isClosed && LocalDocumentPaths.IsSupportedDocument(path))
             {
+                if (WindowState == WindowState.Minimized)
+                {
+                    WindowState = _lastVisibleWindowState;
+                }
                 Activate();
                 await OpenDocument_async(path);
             }
@@ -394,6 +405,7 @@ namespace DocShelf.Desktop
             _readyPage = page;
             tab.HasRendered = true;
             ConfirmVisibleDocumentUpdate();
+            UpdateDocumentEditControls();
             UpdateOutlineSelection(tab.Position);
             _findDocumentBtn.IsEnabled = !IsSettingsOrSupportOpen && !IsDocumentReviewOpen;
             UpdateExportControls();

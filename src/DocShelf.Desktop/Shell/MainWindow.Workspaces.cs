@@ -278,9 +278,18 @@ namespace DocShelf.Desktop
             if (!_isClosed && _activeDocumentTab is null)
             {
                 await OpenStartupDocument_async();
-                if (!_isClosed && !_homeRequested && !IsSettingsOrSupportOpen && _activeDocumentTab is null && restoredTab is not null)
+                if (!_isClosed && !_homeRequested && !IsSettingsOrSupportOpen && _activeDocumentTab is null
+                    && _readerSettings.StartupView == STARTUP_VIEW.LAST_DOCUMENT)
                 {
-                    await ActivateDocumentTab_async(restoredTab);
+                    if (restoredTab is not null && !IsDocumentMissing(restoredTab.Path))
+                    {
+                        await ActivateDocumentTab_async(restoredTab);
+                    }
+                    else if (RECENT_DOCUMENTS.FirstOrDefault(entry => !IsDocumentMissing(entry.Path)) is { } recent)
+                    {
+                        string root = GetWorkspaceFor(recent.Path) ?? Path.GetDirectoryName(recent.Path)!;
+                        await OpenDocument_async(recent.Path, root, savedPosition: recent.Position, mode: recent.Mode);
+                    }
                 }
             }
         }

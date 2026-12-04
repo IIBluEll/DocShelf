@@ -149,6 +149,11 @@ namespace DocShelf.Desktop
 
         private void RecordDocumentOpened(DocumentTab tab)
         {
+            if (IsQuickStartDocument(tab.Path))
+            {
+                return;
+            }
+
             DateTimeOffset openedAt = DateTimeOffset.UtcNow;
             if (FindLibraryEntry(RECENT_DOCUMENTS, tab.Path) is { } previous)
             {
