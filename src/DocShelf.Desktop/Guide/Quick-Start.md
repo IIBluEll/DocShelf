@@ -1,5 +1,7 @@
 # DocShelf 시작 안내서
 
+[English](#english)
+
 왼쪽 아래 **시작 안내서**에서 이 문서를 다시 열 수 있습니다.
 
 ## 홈에서 시작하기
@@ -42,3 +44,50 @@
 ![일반 설정의 시작 화면과 자동 갱신 옵션](images/settings.png)
 
 ![워크스페이스 설정의 폴더 표시 옵션과 제외 폴더 버튼](images/workspaces.png)
+
+---
+
+## English
+
+Reopen this guide from **Quick start (Korean)** at the bottom of the sidebar. The screenshots show the Korean interface.
+
+### Get started from Home
+
+- Choose **Open File** or drag a file onto the Home screen. DocShelf opens `.md`, `.markdown`, and `.txt` files.
+- To browse documents by folder, choose **Add Workspace** and select a project folder.
+
+![Home screen with controls to open files, add a workspace, or drop a file](images/home.png)
+
+### Find and read a document
+
+- Choose **Search** in the left sidebar to find workspace files by name. Select **Search document contents** to search the text inside files.
+- Switch between **Read** and **Source** at the top. Select a heading in **Document Outline** on the right to jump to it, or click the star to add the document to your favorites.
+
+![Read and Source controls and the Document Outline on the right](images/reader.png)
+
+### Edit Markdown
+
+Click **Edit** at the top, update the Markdown source, and click **Save**. If another program changes the original while you are editing, use **Save a copy** to keep your edits.
+
+![Markdown editor with source text and a Save button](images/edit.png)
+
+### Review changes
+
+After a document changes, click **Changes** at the top. Select a changed section on the right to compare the **Previous version** and the **Current document**.
+
+![Previous and current versions in the side-by-side comparison view](images/changes.png)
+
+### Export to HTML or PDF
+
+Click **Export** at the top, choose **PDF** or **HTML**, and set the file name and destination.
+
+![Export dialog with PDF and HTML options](images/export.png)
+
+### Change settings
+
+- Under **Settings → General → Startup screen**, choose **Home** or **Last viewed document**.
+- Under **Settings → Workspaces**, choose whether to show folders without documents and which folders to exclude.
+
+![General settings for the startup screen and automatic refresh](images/settings.png)
+
+![Workspace settings for folder visibility and excluded folders](images/workspaces.png)
