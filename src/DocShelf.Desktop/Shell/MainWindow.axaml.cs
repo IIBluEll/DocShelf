@@ -13,6 +13,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using DocShelf.Core;
@@ -82,16 +83,21 @@ namespace DocShelf.Desktop
             target.AddHandler(DragDrop.DropEvent, drop);
         }
 
-        internal async Task OpenActivatedDocument_async(string path)
+        internal async Task HandleLaunch_async(string? path)
         {
             await _startupCompleted.Task;
-            if (!_isClosed && LocalDocumentPaths.IsSupportedDocument(path))
+            if (_isClosed)
             {
-                if (WindowState == WindowState.Minimized)
-                {
-                    WindowState = _lastVisibleWindowState;
-                }
-                Activate();
+                return;
+            }
+
+            if (WindowState == WindowState.Minimized)
+            {
+                WindowState = _lastVisibleWindowState;
+            }
+            Activate();
+            if (path is not null && LocalDocumentPaths.IsSupportedDocument(path))
+            {
                 await OpenDocument_async(path);
             }
         }
@@ -152,9 +158,11 @@ namespace DocShelf.Desktop
                 tab.Position = position;
                 _readyPage = null;
                 _displayedPage = page;
+                _documentLoadErrorTxt.Text = null;
+                UpdateDocumentBodyVisibility();
                 _findDocumentBtn.IsEnabled = false;
                 _toggleFavoriteBtn.IsEnabled = false;
-                UpdateDocumentReviewControls();
+                UpdateDocumentEditControls();
                 UpdateExportControls();
                 UpdateDocumentInfo();
                 SetDocumentOutline(page);
@@ -163,26 +171,25 @@ namespace DocShelf.Desktop
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
             }
+            catch (DecoderFallbackException)
+            {
+                if (!token.IsCancellationRequested)
+                {
+                    ShowDocumentLoadError(AppText.Get("UiDocumentEncodingError"));
+                }
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                 or COMException or InvalidOperationException)
             {
                 if (!token.IsCancellationRequested)
                 {
-                    _requestedReviewPath = null;
                     if (exception is FileNotFoundException or DirectoryNotFoundException)
                     {
-                        if (_recordRecentOnReady)
-                        {
-                            await ShowMissingDocument_async(path);
-                        }
-                        else
-                        {
-                            await RemoveMissingDocuments_async(path);
-                        }
+                        ShowDocumentLoadError(AppText.Format("UiDocumentUnavailable", path));
                     }
                     else
                     {
-                        SetDocumentStatus($"{Path.GetFileName(path)} · {exception.Message}");
+                        ShowDocumentLoadError($"{Path.GetFileName(path)} · {exception.Message}");
                     }
                 }
             }
@@ -204,9 +211,9 @@ namespace DocShelf.Desktop
                 try
                 {
                     using FileStream stream = LocalDocumentPaths.OpenRead(path, allowedRoot);
-                    using var reader = new StreamReader(stream);
-                    string text = await reader.ReadToEndAsync(token);
-                    return (text, reader.CurrentEncoding.WebName.ToUpperInvariant());
+                    var (text, encoding) = await DocumentTextEncoding.Read_async(
+                        stream, async reader => DocumentTextEncoding.Validate(await reader.ReadToEndAsync(token)), token);
+                    return (text, encoding.CodePage == 949 ? "CP949" : encoding.WebName.ToUpperInvariant());
                 }
                 catch (IOException) when (attempt < MAX_ATTEMPTS)
                 {
@@ -313,11 +320,6 @@ namespace DocShelf.Desktop
 
         private void ScheduleRefresh()
         {
-            if (IsDocumentReviewOpen)
-            {
-                return;
-            }
-
             _loadCancellation?.Cancel();
             RELOAD_TIMER.Stop();
             RELOAD_TIMER.Start();
@@ -328,24 +330,11 @@ namespace DocShelf.Desktop
             await RefreshDocument_async();
         }
 
-        private async void OnReloadActioned(object sender, RoutedEventArgs eventArgs)
-        {
-            if (CurrentDocumentPath is { } path && IsDocumentMissing(path))
-            {
-                await ShowMissingDocument_async(path);
-                return;
-            }
-            await RefreshDocument_async();
-        }
+        private async void OnReloadActioned(object sender, RoutedEventArgs eventArgs) => await RefreshDocument_async();
 
         private Task RefreshDocument_async()
         {
             RELOAD_TIMER.Stop();
-            if (IsDocumentReviewOpen)
-            {
-                return Task.CompletedTask;
-            }
-
             if (_watcher is null && CurrentDocumentPath is { } path)
             {
                 StartWatching(path);
@@ -361,7 +350,7 @@ namespace DocShelf.Desktop
 
         private async Task OpenDocumentFind_async(string findTerm = "")
         {
-            if (_isClosed || IsSettingsOrSupportOpen || IsDocumentReviewOpen || _readyPage is not { } page || _activeDocumentTab is not { } tab)
+            if (_isClosed || IsSettingsOrSupportOpen || _readyPage is not { } page || _activeDocumentTab is not { } tab)
             {
                 return;
             }
@@ -407,7 +396,7 @@ namespace DocShelf.Desktop
             ConfirmVisibleDocumentUpdate();
             UpdateDocumentEditControls();
             UpdateOutlineSelection(tab.Position);
-            _findDocumentBtn.IsEnabled = !IsSettingsOrSupportOpen && !IsDocumentReviewOpen;
+            _findDocumentBtn.IsEnabled = !IsSettingsOrSupportOpen;
             UpdateExportControls();
             UpdateDocumentStatus();
             if (page.Appearance != GetDocumentAppearance())
@@ -420,7 +409,6 @@ namespace DocShelf.Desktop
                 RecordDocumentOpened(tab);
             }
             UpdateDocumentLibraryControls();
-            _ = ReadDocumentReview_async(page);
 
             string? findTerm = _pendingFindTerm;
             _pendingFindTerm = null;
@@ -450,14 +438,13 @@ namespace DocShelf.Desktop
         {
             if (page == _displayedPage && page.DocumentPath == CurrentDocumentPath)
             {
-                _requestedReviewPath = null;
-                SetDocumentStatus(AppText.Format("UiPreviewError", Path.GetFileName(page.DocumentPath)));
+                ShowDocumentLoadError(AppText.Format("UiPreviewError", Path.GetFileName(page.DocumentPath)));
             }
         }
 
         private async void OnLinkActivatedActioned(PreviewPage page, PreviewLink link)
         {
-            if (IsDocumentReviewOpen || page != _readyPage || _activeDocumentTab is not { } tab || tab.Path != page.DocumentPath)
+            if (page != _readyPage || _activeDocumentTab is not { } tab || tab.Path != page.DocumentPath)
             {
                 return;
             }
@@ -492,7 +479,7 @@ namespace DocShelf.Desktop
 
         private void OnPositionChangedActioned(PreviewPage page, ReadingPosition position, double pixelRatio)
         {
-            if (IsDocumentReviewOpen || page != _readyPage || _activeDocumentTab is not { } tab || tab.Path != page.DocumentPath)
+            if (page != _readyPage || _activeDocumentTab is not { } tab || tab.Path != page.DocumentPath)
             {
                 return;
             }
@@ -534,8 +521,6 @@ namespace DocShelf.Desktop
             _documentExportCancellation?.Cancel();
             _workspaceSearchCancellation?.Cancel();
             _workspaceScanCancellation?.Cancel();
-            LIBRARY_BASELINE_CANCELLATION.Cancel();
-            LIBRARY_BASELINE_CANCELLATION.Dispose();
             _loadCancellation?.Cancel();
             RELOAD_TIMER.Stop();
             _watcher?.Dispose();

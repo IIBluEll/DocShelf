@@ -11,6 +11,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -95,7 +96,7 @@ namespace DocShelf.Desktop
 
             try
             {
-                var result = await Task.Run(() => FindWorkspaceFiles(roots, query, searchContents, exclusions, search.Token), search.Token);
+                var result = await Task.Run(() => FindWorkspaceFiles_async(roots, query, searchContents, exclusions, search.Token), search.Token);
                 if ( _isClosed || search.IsCancellationRequested )
                 {
                     return;
@@ -126,7 +127,7 @@ namespace DocShelf.Desktop
             }
         }
 
-        private static (List<WorkspaceSearchResult> Matches, bool SkippedItem) FindWorkspaceFiles(
+        private static async Task<(List<WorkspaceSearchResult> Matches, bool SkippedItem)> FindWorkspaceFiles_async(
             IReadOnlyList<string> roots, string query, bool searchContents, IReadOnlySet<string> exclusions, CancellationToken cancellationToken)
         {
             var matches = new List<WorkspaceSearchResult>();
@@ -171,9 +172,9 @@ namespace DocShelf.Desktop
                     WorkspaceTextMatch? textMatch;
                     try
                     {
-                        textMatch = searchContents ? FindWorkspaceText(child.Path, directory.Root, query, cancellationToken) : null;
+                        textMatch = searchContents ? await FindWorkspaceText_async(child.Path, directory.Root, query, cancellationToken) : null;
                     }
-                    catch ( Exception exception ) when ( exception is IOException or UnauthorizedAccessException )
+                    catch ( Exception exception ) when ( exception is IOException or UnauthorizedAccessException or DecoderFallbackException )
                     {
                         skippedItem = true;
                         continue;
@@ -193,23 +194,27 @@ namespace DocShelf.Desktop
             return (matches, skippedItem);
         }
 
-        private static WorkspaceTextMatch? FindWorkspaceText(string path, string root, string query, CancellationToken cancellationToken)
+        private static async Task<WorkspaceTextMatch?> FindWorkspaceText_async(string path, string root, string query, CancellationToken cancellationToken)
         {
-            using var reader = new StreamReader(LocalDocumentPaths.OpenRead(path, root));
+            using FileStream stream = LocalDocumentPaths.OpenRead(path, root);
+            var (match, _) = await DocumentTextEncoding.Read_async<WorkspaceTextMatch?>(stream, SearchText_async, cancellationToken);
+            return match;
 
-            int lineNumber = 0;
-            while (reader.ReadLine() is { } line)
+            async Task<WorkspaceTextMatch?> SearchText_async(StreamReader reader)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                lineNumber++;
-                int column = line.IndexOf(query, StringComparison.OrdinalIgnoreCase);
-                if (column >= 0)
+                int lineNumber = 0;
+                while (await reader.ReadLineAsync(cancellationToken) is { } line)
                 {
-                    return new WorkspaceTextMatch(lineNumber, column, line, query);
+                    lineNumber++;
+                    int column = DocumentTextEncoding.Validate(line).IndexOf(query, StringComparison.OrdinalIgnoreCase);
+                    if (column >= 0)
+                    {
+                        return new WorkspaceTextMatch(lineNumber, column, line, query);
+                    }
                 }
-            }
 
-            return null;
+                return null;
+            }
         }
 
         private readonly TaskCompletionSource<bool> _startupCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);

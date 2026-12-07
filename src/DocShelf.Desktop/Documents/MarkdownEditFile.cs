@@ -2,21 +2,13 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace DocShelf.Desktop
 {
     internal sealed class MarkdownEditFile
     {
-        private static readonly Encoding[] BOM_ENCODINGS =
-        {
-            new UTF32Encoding(bigEndian: false, byteOrderMark: true, throwOnInvalidCharacters: true),
-            new UTF32Encoding(bigEndian: true, byteOrderMark: true, throwOnInvalidCharacters: true),
-            new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true),
-            new UnicodeEncoding(bigEndian: false, byteOrderMark: true, throwOnInvalidBytes: true),
-            new UnicodeEncoding(bigEndian: true, byteOrderMark: true, throwOnInvalidBytes: true)
-        };
-        private static readonly Encoding UTF8_WITHOUT_BOM = new UTF8Encoding(false, true);
         private readonly Encoding ENCODING;
         private readonly string ORIGINAL_HASH;
         private readonly bool HAS_MIXED_NEW_LINES;
@@ -37,12 +29,15 @@ namespace DocShelf.Desktop
             using FileStream input = LocalDocumentPaths.OpenRead(path, root);
             using var buffer = new MemoryStream();
             await input.CopyToAsync(buffer);
-            return Decode(buffer.ToArray());
+            buffer.Position = 0;
+            var (text, encoding) = await DocumentTextEncoding.Read_async(
+                buffer, async reader => DocumentTextEncoding.Validate(await reader.ReadToEndAsync()), CancellationToken.None);
+            return new MarkdownEditFile(text, encoding, GetHash(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)));
         }
 
         public async Task<string?> TrySaveOriginal_async(string path, string root, string text)
         {
-            byte[] bytes = Encode(text);
+            byte[] bytes = Encode(text, ENCODING);
             string hash = GetHash(bytes);
             try
             {
@@ -57,7 +52,16 @@ namespace DocShelf.Desktop
 
         public Task SaveCopy_async(string path, string text)
         {
-            return Save_async(path, Path.GetDirectoryName(path)!, Encode(text), expectedHash: null);
+            byte[] bytes;
+            try
+            {
+                bytes = Encode(text, ENCODING);
+            }
+            catch (EncoderFallbackException) when (ENCODING.CodePage == 949)
+            {
+                bytes = Encode(text, DocumentTextEncoding.UTF8_WITHOUT_BOM);
+            }
+            return Save_async(path, Path.GetDirectoryName(path)!, bytes, expectedHash: null);
         }
 
         public static async Task<string> ReadHash_async(string path, string root)
@@ -66,28 +70,7 @@ namespace DocShelf.Desktop
             return Convert.ToHexString(await SHA256.HashDataAsync(input));
         }
 
-        private static MarkdownEditFile Decode(byte[] bytes)
-        {
-            Encoding encoding = UTF8_WITHOUT_BOM;
-            foreach (Encoding candidate in BOM_ENCODINGS)
-            {
-                if (bytes.AsSpan().StartsWith(candidate.Preamble))
-                {
-                    encoding = candidate;
-                    break;
-                }
-            }
-
-            string text = encoding.GetString(bytes, encoding.Preamble.Length, bytes.Length - encoding.Preamble.Length);
-            if (text.Contains('\0'))
-            {
-                throw new DecoderFallbackException();
-            }
-
-            return new MarkdownEditFile(text, encoding, GetHash(bytes));
-        }
-
-        private byte[] Encode(string text)
+        private byte[] Encode(string text, Encoding encoding)
         {
             if (text.Contains('\0'))
             {
@@ -102,10 +85,10 @@ namespace DocShelf.Desktop
                 }
             }
 
-            int preambleLength = ENCODING.Preamble.Length;
-            var bytes = new byte[preambleLength + ENCODING.GetByteCount(text)];
-            ENCODING.Preamble.CopyTo(bytes);
-            ENCODING.GetBytes(text.AsSpan(), bytes.AsSpan(preambleLength));
+            int preambleLength = encoding.Preamble.Length;
+            var bytes = new byte[preambleLength + encoding.GetByteCount(text)];
+            encoding.Preamble.CopyTo(bytes);
+            encoding.GetBytes(text.AsSpan(), bytes.AsSpan(preambleLength));
             return bytes;
         }
 
@@ -135,7 +118,7 @@ namespace DocShelf.Desktop
             return (first ?? "\n", false);
         }
 
-        private static string GetHash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+        private static string GetHash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
         private static async Task Save_async(string path, string root, byte[] bytes, string? expectedHash)
         {

@@ -24,12 +24,6 @@
 
 ![Markdown 원문과 저장 버튼이 있는 편집 창](images/edit.png)
 
-## 바뀐 부분 확인하기
-
-문서를 수정한 뒤 상단 **변경 사항**을 누릅니다. 오른쪽에서 바뀐 제목을 고르고 **이전 버전 / 현재 문서**를 비교합니다.
-
-![이전 버전과 현재 버전을 나란히 보여주는 변경 비교 화면](images/changes.png)
-
 ## HTML·PDF로 내보내기
 
 상단 **내보내기**에서 **PDF** 또는 **HTML**을 고른 뒤 파일 이름과 저장 위치를 지정합니다.
@@ -70,12 +64,6 @@ Reopen this guide from **Quick start (Korean)** at the bottom of the sidebar. Th
 Click **Edit** at the top, update the Markdown source, and click **Save**. If another program changes the original while you are editing, use **Save a copy** to keep your edits.
 
 ![Markdown editor with source text and a Save button](images/edit.png)
-
-### Review changes
-
-After a document changes, click **Changes** at the top. Select a changed section on the right to compare the **Previous version** and the **Current document**.
-
-![Previous and current versions in the side-by-side comparison view](images/changes.png)
 
 ### Export to HTML or PDF
 

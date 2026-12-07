@@ -37,7 +37,7 @@ namespace DocShelf.Desktop
                 (Key.Tab, KeyModifiers.Control) => async () => await SwitchDocumentTab_async(1),
                 (Key.Tab, CONTROL_SHIFT) => async () => await SwitchDocumentTab_async(-1),
                 (Key.T, CONTROL_SHIFT) => async () => await ReopenClosedDocumentTab_async(),
-                (Key.F5, KeyModifiers.None) when !IsSettingsOrSupportOpen && !IsDocumentReviewOpen && CurrentDocumentPath is not null => async () => await RefreshDocument_async(),
+                (Key.F5, KeyModifiers.None) when !IsSettingsOrSupportOpen && CurrentDocumentPath is not null => async () => await RefreshDocument_async(),
                 _ => null
             };
 
@@ -135,7 +135,7 @@ namespace DocShelf.Desktop
 
         private void OnToggleTocSidebarActioned(object sender, RoutedEventArgs eventArgs)
         {
-            if (_activeDocumentTab is null || IsDocumentReviewOpen)
+            if (_activeDocumentTab is null)
             {
                 return;
             }
@@ -162,7 +162,7 @@ namespace DocShelf.Desktop
         private void UpdateTocVisibility()
         {
             bool hasDocument = !IsSettingsOrSupportOpen && _activeDocumentTab is not null;
-            bool showOutline = hasDocument && (_showTocSidebar || IsDocumentReviewOpen);
+            bool showOutline = hasDocument && _showTocSidebar;
             bool showRail = hasDocument && !showOutline;
             SetSidebarVisibility(_tocSidebar, _readerLayout.ColumnDefinitions[4], _tocSplitter, _readerLayout.ColumnDefinitions[3], _tocSidebarWidth,
                 showOutline);
@@ -172,7 +172,7 @@ namespace DocShelf.Desktop
                 _readerLayout.ColumnDefinitions[4].Width = new GridLength(showRail ? COLLAPSED_TOC_WIDTH : 0);
             }
             _toggleTocSidebarBtn.SetResourceReference(HeaderedSelectingItemsControl.HeaderProperty, _showTocSidebar ? "UiCollapseOutline" : "UiExpandOutline");
-            _toggleTocSidebarBtn.IsEnabled = hasDocument && !IsDocumentReviewOpen;
+            _toggleTocSidebarBtn.IsEnabled = hasDocument;
             FitReaderSidebars();
         }
 

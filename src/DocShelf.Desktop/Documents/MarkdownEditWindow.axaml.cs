@@ -125,7 +125,7 @@ namespace DocShelf.Desktop
             }
             catch (EncoderFallbackException)
             {
-                ShowEditError(AppText.Get("UiEditUnsupportedEncoding"));
+                ShowEditError(AppText.Get("UiEditUnencodableText"));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {

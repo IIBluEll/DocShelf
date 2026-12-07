@@ -23,15 +23,9 @@ Codex나 에디터에서 계속 수정하는 문서를 옆에 열어 두고 검�
 
 ![읽기·원본 전환과 오른쪽 문서 개요](src/DocShelf.Desktop/Guide/images/reader.png)
 
-### 자동 갱신과 변경 비교
+### 자동 갱신
 
 **파일 변경 시 자동 갱신**이 켜져 있으면 Codex나 다른 에디터에서 파일을 저장했을 때 읽던 위치를 유지하며 화면이 갱신됩니다.
-
-1. 문서 상단의 **변경 사항**을 누릅니다.
-2. 오른쪽 목록에서 바뀐 제목을 선택해 **이전 버전**과 **현재 문서**를 나란히 확인합니다.
-3. **문서로 돌아가기**를 눌러 읽기를 이어갑니다.
-
-![문서의 이전 버전과 현재 내용을 나란히 보여주는 변경 비교 화면](src/DocShelf.Desktop/Guide/images/changes.png)
 
 ### Markdown 편집하기
 
@@ -97,15 +91,9 @@ The screenshots show the Korean interface. The instructions use the English labe
 
 ![Read and Source controls and the Document Outline on the right](src/DocShelf.Desktop/Guide/images/reader.png)
 
-#### Refresh and compare changes
+#### Automatic refresh
 
 With **Refresh when files change** enabled, DocShelf reloads a document when Codex or another editor saves it and keeps your reading position.
-
-1. Click **Changes** at the top of the document.
-2. Select a changed section on the right to compare the **Previous version** and the **Current document** side by side.
-3. Click **Back to document** to resume reading.
-
-![Previous and current versions in the side-by-side comparison view](src/DocShelf.Desktop/Guide/images/changes.png)
 
 #### Edit Markdown
 

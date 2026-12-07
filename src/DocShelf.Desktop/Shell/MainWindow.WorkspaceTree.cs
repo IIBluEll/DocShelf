@@ -103,14 +103,8 @@ namespace DocShelf.Desktop
             {
                 foreach (string path in paths)
                 {
-                    WorkspaceSnapshot snapshot = await Task.Run(async () =>
-                    {
-                        WorkspaceSnapshot scanned = WorkspaceStore.ScanDocuments(path, exclusions, showFoldersWithoutDocuments, request.Token);
-                        IEnumerable<string> documents = scanned.Folders.Values.SelectMany(entries => entries)
-                            .Where(entry => !entry.IsDirectory).Select(entry => entry.Path);
-                        await InitializeDocumentBaselines_async(documents, path, request.Token);
-                        return scanned;
-                    }, request.Token);
+                    WorkspaceSnapshot snapshot = await Task.Run(() =>
+                        WorkspaceStore.ScanDocuments(path, exclusions, showFoldersWithoutDocuments, request.Token), request.Token);
                     request.Token.ThrowIfCancellationRequested();
                     WORKSPACE_SNAPSHOTS[path] = snapshot;
                     PENDING_WORKSPACE_SCANS.Remove(path);

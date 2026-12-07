@@ -45,11 +45,6 @@ namespace DocShelf.Desktop
                 SetDocumentStatus(AppText.Get("UiSelectSupportedDocument"));
                 return Task.CompletedTask;
             }
-            if (IsDocumentMissing(fullPath))
-            {
-                return ShowMissingDocument_async(fullPath);
-            }
-
             DocumentTab? tab = FindDocumentTab(fullPath);
             if (tab is null)
             {
@@ -82,14 +77,8 @@ namespace DocShelf.Desktop
 
         private Task ActivateDocumentTab_async(DocumentTab tab, WorkspaceTextMatch? workspaceMatch = null)
         {
-            if (IsDocumentMissing(tab.Path))
-            {
-                return ShowMissingDocument_async(tab.Path);
-            }
-
             DismissSettingsOrSupport();
             RELOAD_TIMER.Stop();
-            ResetDocumentReview(tab.Path);
             bool switchingTabs = _activeDocumentTab is not null && _activeDocumentTab != tab;
             if (switchingTabs)
             {
@@ -107,6 +96,7 @@ namespace DocShelf.Desktop
             _pendingWorkspaceMatch = workspaceMatch;
             _displayedPage = null;
             _readyPage = null;
+            _documentLoadErrorTxt.Text = null;
             _findDocumentBtn.IsEnabled = false;
             SetDocumentOutline(null);
             UpdateDocumentControls();
@@ -125,9 +115,9 @@ namespace DocShelf.Desktop
 
             _readingModeBtn.IsChecked = _activeDocumentTab?.Mode == READING_MODE.READING;
             _sourceModeBtn.IsChecked = _activeDocumentTab?.Mode == READING_MODE.SOURCE;
-            _reloadMenuItem.IsEnabled = showReader && !IsDocumentReviewOpen;
+            _reloadMenuItem.IsEnabled = showReader;
             _revealDocumentMenuItem.IsEnabled = showReader;
-            _findDocumentBtn.IsEnabled = showReader && !IsDocumentReviewOpen && _readyPage is not null;
+            _findDocumentBtn.IsEnabled = showReader && _readyPage is not null;
             _documentBar.IsVisible = DOCUMENT_TABS.Count > 0;
             _readerToolbar.IsVisible = showReader;
             _settingsHost.IsVisible = settingsOpen;
@@ -138,7 +128,8 @@ namespace DocShelf.Desktop
             _welcomePanel.IsVisible = showHome;
             UpdateStatusBarVisibility();
             _homeBtn.Tag = showHome ? "Active" : null;
-            UpdateDocumentReviewControls();
+            UpdateDocumentBodyVisibility();
+            UpdateDocumentEditControls();
             ConfirmVisibleDocumentUpdate();
             SyncWorkspaceDocumentSelection();
             UpdateTocVisibility();
@@ -341,11 +332,6 @@ namespace DocShelf.Desktop
                     continue;
                 }
 
-                if (IsDocumentMissing(tab.Path))
-                {
-                    return ShowMissingDocument_async(tab.Path);
-                }
-
                 _syncingDocumentControls = true;
                 DOCUMENT_TABS.Insert(Math.Min(index, DOCUMENT_TABS.Count), tab);
                 _syncingDocumentControls = false;
@@ -368,7 +354,7 @@ namespace DocShelf.Desktop
             _pendingWorkspaceMatch = null;
             _displayedPage = null;
             _readyPage = null;
-            ResetDocumentReview(null);
+            _documentLoadErrorTxt.Text = null;
             _findDocumentBtn.IsEnabled = false;
             SetDocumentOutline(null);
             UpdateDocumentControls();

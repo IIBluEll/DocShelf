@@ -14,7 +14,7 @@ namespace DocShelf.Desktop
 
         private void UpdateDocumentEditControls()
         {
-            bool showEdit = !IsSettingsOrSupportOpen && !IsDocumentReviewOpen && _activeDocumentTab is { } tab
+            bool showEdit = !IsSettingsOrSupportOpen && _activeDocumentTab is { } tab
                 && !LocalDocumentPaths.IsPlainText(tab.Path) && !IsQuickStartDocument(tab.Path);
             _editDocumentBtn.IsVisible = showEdit;
             _editDocumentBtn.IsEnabled = showEdit && !_isDocumentEditorOpen && _readyPage?.DocumentPath == _activeDocumentTab?.Path;
@@ -22,7 +22,7 @@ namespace DocShelf.Desktop
 
         private async void OnEditDocumentActioned(object? sender, RoutedEventArgs eventArgs)
         {
-            if (_isDocumentEditorOpen || IsSettingsOrSupportOpen || IsDocumentReviewOpen || _activeDocumentTab is not { } tab
+            if (_isDocumentEditorOpen || IsSettingsOrSupportOpen || _activeDocumentTab is not { } tab
                 || _readyPage is not { IsPlainText: false } page || page.DocumentPath != tab.Path || IsQuickStartDocument(tab.Path))
             {
                 return;
@@ -36,7 +36,7 @@ namespace DocShelf.Desktop
             try
             {
                 MarkdownEditFile file = await MarkdownEditFile.Load_async(path, root);
-                if (_isClosed || _activeDocumentTab != tab || IsSettingsOrSupportOpen || IsDocumentReviewOpen)
+                if (_isClosed || _activeDocumentTab != tab || IsSettingsOrSupportOpen)
                 {
                     return;
                 }

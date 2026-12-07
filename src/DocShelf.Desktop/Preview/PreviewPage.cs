@@ -21,7 +21,6 @@ namespace DocShelf.Desktop
         public READING_MODE Mode { get; }
         public string EncodingName { get; }
         public bool IsPlainText { get; }
-        public string SourceText { get; }
         public long? DocumentUpdateRevision { get; }
         public DocumentAppearance Appearance { get; }
         public IReadOnlyList<TocItem> Headings { get; }
@@ -39,7 +38,6 @@ namespace DocShelf.Desktop
             EncodingName = encodingName;
             Appearance = appearance;
             IsPlainText = LocalDocumentPaths.IsPlainText(documentPath);
-            SourceText = text;
             DocumentUpdateRevision = documentUpdateRevision;
             if (IsPlainText)
             {

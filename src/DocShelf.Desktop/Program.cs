@@ -14,7 +14,7 @@ namespace DocShelf.Desktop
             {
                 if (!instance.WaitOne(0))
                 {
-                    SingleInstance.ForwardDocument(args);
+                    SingleInstance.ForwardLaunch(args);
                     return;
                 }
             }

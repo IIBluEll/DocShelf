@@ -270,10 +270,7 @@
             <Border x:Name="_readerToolbar" Grid.Column="2" Grid.ColumnSpan="3" Grid.Row="1" Background="{DynamicResource ReaderSurface}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,1,0,1" Padding="13,6,12,6" IsVisible="false">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
-                        <Button x:Name="_documentReviewBtn" Margin="0,0,8,0" Padding="10,2" VerticalAlignment="Stretch"
-                                Background="{DynamicResource ReaderSelected}" Foreground="{DynamicResource ReaderAccent}"
-                                Classes="ReaderOutlineButton" IsVisible="False" Click="OnDocumentReviewActioned" />
-                        <StackPanel x:Name="_documentReadingActions" Orientation="Horizontal">
+                        <StackPanel Orientation="Horizontal">
                             <Button x:Name="_toggleFavoriteBtn" Content="☆" Width="33" Padding="0" FontSize="21" VerticalAlignment="Stretch"
                                     Foreground="{DynamicResource ReaderAccent}" IsEnabled="False" AutomationProperties.Name="{DynamicResource UiAddFavorite}"
                                     Click="OnToggleFavoriteDocumentActioned" Classes="ReaderOutlineButton" ToolTip.Tip="{DynamicResource UiAddFavorite}" />
@@ -399,36 +396,12 @@
                         </StackPanel>
                     </ScrollViewer>
                     <web:NativeWebView x:Name="_documentWebView" Margin="0,0,0,6" IsVisible="false" />
-                    <Grid x:Name="_documentReviewPanel" RowDefinitions="Auto,*,Auto" IsVisible="False">
-                        <TextBlock x:Name="_reviewTitleTxt" Margin="24,20,24,14" FontSize="25" FontWeight="SemiBold" TextWrapping="Wrap" />
-                        <Grid Grid.Row="1" ColumnDefinitions="*,12,*" Margin="18,0,18,16">
-                            <Border Background="{DynamicResource ReaderSidebar}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="1" CornerRadius="6">
-                                <DockPanel>
-                                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,0,0,1" Padding="11,8">
-                                        <TextBlock Text="{DynamicResource UiReviewPrevious}" Foreground="{DynamicResource ReaderMuted}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                    </Border>
-                                    <ScrollViewer x:Name="_reviewPreviousScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                                        <SelectableTextBlock x:Name="_reviewPreviousTxt" Margin="11,10" TextWrapping="Wrap"
-                                                             AutomationProperties.Name="{DynamicResource UiReviewPrevious}" />
-                                    </ScrollViewer>
-                                </DockPanel>
-                            </Border>
-                            <Border Grid.Column="2" Background="{DynamicResource ReaderSidebar}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="1" CornerRadius="6">
-                                <DockPanel>
-                                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,0,0,1" Padding="11,8">
-                                        <TextBlock Text="{DynamicResource UiReviewCurrent}" Foreground="{DynamicResource ReaderMuted}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                    </Border>
-                                    <ScrollViewer x:Name="_reviewCurrentScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                                        <SelectableTextBlock x:Name="_reviewCurrentTxt" Margin="11,10" TextWrapping="Wrap"
-                                                             AutomationProperties.Name="{DynamicResource UiReviewCurrent}" />
-                                    </ScrollViewer>
-                                </DockPanel>
-                            </Border>
-                        </Grid>
-                        <Border Grid.Row="2" Background="{DynamicResource ReaderSidebar}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,1,0,0" Padding="14,9">
-                            <TextBlock x:Name="_reviewDateTxt" Foreground="{DynamicResource ReaderMuted}" FontSize="12" TextWrapping="Wrap" />
-                        </Border>
-                    </Grid>
+                    <ScrollViewer x:Name="_documentLoadErrorPanel" IsVisible="False" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="28" Spacing="12" MaxWidth="660" HorizontalAlignment="Left">
+                            <SelectableTextBlock x:Name="_documentLoadErrorTxt" TextWrapping="Wrap" Foreground="{DynamicResource ReaderError}" />
+                            <Button Content="{DynamicResource UiReloadDocument}" Click="OnReloadActioned" Classes="ReaderOutlineButton" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </ScrollViewer>
                 </Grid>
             </DockPanel>
             <ContentControl x:Name="_settingsHost" Grid.Column="2" Grid.ColumnSpan="3" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsVisible="false" />
@@ -457,7 +430,7 @@
             <DockPanel x:Name="_tocSidebar" Grid.Column="4" Grid.Row="2" Background="{DynamicResource ReaderSurface}">
                 <Border DockPanel.Dock="Left" Width="1" Background="{DynamicResource ReaderBorder}" Margin="0,15,0,15" />
                 <Grid>
-                    <DockPanel x:Name="_documentOutlinePanel">
+                    <DockPanel>
                         <DockPanel DockPanel.Dock="Top" Margin="14,10,9,5">
                             <Button x:Name="_collapseTocBtn" DockPanel.Dock="Right" Width="27" MinHeight="27" Padding="0" AutomationProperties.Name="{DynamicResource UiCollapseOutline}" Click="OnToggleTocSidebarActioned" ToolTip.Tip="{DynamicResource UiCollapseOutline}">
                                 <ContentControl Classes="ReaderSymbol AccentIcon" FontSize="15" Content="&#xE76C;" Tag="{StaticResource ReaderIconChevronRight}" />
@@ -466,11 +439,6 @@
                         </DockPanel>
                         <TextBlock x:Name="_tocEmptyTxt" DockPanel.Dock="Top" Text="{DynamicResource UiNoHeadings}" Margin="14,2,10,0" Classes="ShellEmptyText" IsVisible="false" />
                         <TreeView x:Name="_tocTree" Classes="ReaderTree" Background="Transparent" Foreground="{DynamicResource ReaderText}" BorderThickness="0" Margin="7,0,3,10" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource UiDocumentOutline}" KeyDown="OnTocKeyDownActioned" />
-                    </DockPanel>
-                    <DockPanel x:Name="_documentReviewIndex" IsVisible="False">
-                        <TextBlock x:Name="_reviewIndexTitleTxt" DockPanel.Dock="Top" Margin="14,12,10,8" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
-                        <ListBox x:Name="_reviewSectionsList" Background="Transparent" BorderThickness="0" Padding="0" Margin="7,0,7,10"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnReviewSectionChangedActioned" />
                     </DockPanel>
                 </Grid>
             </DockPanel>

@@ -22,14 +22,14 @@ namespace DocShelf.Desktop
 
         private void UpdateExportControls()
         {
-            bool enabled = !IsSettingsOrSupportOpen && !IsDocumentReviewOpen && _readyPage is not null && _documentExportCancellation is null;
+            bool enabled = !IsSettingsOrSupportOpen && _readyPage is not null && _documentExportCancellation is null;
             _exportBtn.IsEnabled = enabled;
             _exportMenuItem.IsEnabled = enabled;
         }
 
         private async void OnExportDocumentActioned(object sender, RoutedEventArgs eventArgs)
         {
-            if (_isClosed || IsSettingsOrSupportOpen || IsDocumentReviewOpen || _documentExportCancellation is not null
+            if (_isClosed || IsSettingsOrSupportOpen || _documentExportCancellation is not null
                 || _readyPage is not { } page || _activeDocumentTab is not { } tab)
             {
                 return;

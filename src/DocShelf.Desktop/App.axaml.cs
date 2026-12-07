@@ -37,8 +37,8 @@ namespace DocShelf.Desktop
                 desktop.MainWindow = window;
                 var documentRequests = new CancellationTokenSource();
                 desktop.Exit += (_, _) => documentRequests.Cancel();
-                _ = SingleInstance.ListenForDocuments_async(
-                    path => Dispatcher.UIThread.Post(async () => await window.OpenActivatedDocument_async(path)), documentRequests.Token);
+                _ = SingleInstance.ListenForLaunches_async(
+                    path => Dispatcher.UIThread.Post(async () => await window.HandleLaunch_async(path)), documentRequests.Token);
                 if (this.TryGetFeature<IActivatableLifetime>() is { } activation)
                 {
                     activation.Activated += async (_, args) =>
@@ -49,7 +49,7 @@ namespace DocShelf.Desktop
                             {
                                 if (file.TryGetLocalPath() is { } path)
                                 {
-                                    await window.OpenActivatedDocument_async(path);
+                                    await window.HandleLaunch_async(path);
                                 }
                             }
                         }
