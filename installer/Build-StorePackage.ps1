@@ -41,6 +41,11 @@ try {
         Pop-Location
     }
 
+    # Native NuGet dependencies can still supply PDBs when project symbols are disabled.
+    Get-ChildItem -LiteralPath $publishPath -Recurse -File -Filter '*.pdb' | ForEach-Object {
+        Remove-Item -LiteralPath $_.FullName
+    }
+
     $manifestPath = Join-Path $PSScriptRoot 'store/AppxManifest.xml'
     $manifest = [xml](Get-Content -LiteralPath $manifestPath -Raw)
     $manifest.Package.Identity.SetAttribute('Version', "$version.0")

@@ -46,11 +46,6 @@ namespace DocShelf.Desktop
                 SetDocumentStatus(AppText.Get("UiSelectSupportedDocument"));
                 return Task.CompletedTask;
             }
-            if (IsDocumentMissing(fullPath))
-            {
-                return ShowMissingDocument_async(fullPath);
-            }
-
             DocumentTab? tab = FindDocumentTab(fullPath);
             if (tab is null)
             {
@@ -83,11 +78,6 @@ namespace DocShelf.Desktop
 
         private Task ActivateDocumentTab_async(DocumentTab tab, WorkspaceTextMatch? workspaceMatch = null, SectionReference? section = null)
         {
-            if (IsDocumentMissing(tab.Path))
-            {
-                return ShowMissingDocument_async(tab.Path);
-            }
-
             DismissSettingsOrSupport();
             RELOAD_TIMER.Stop();
             ResetDocumentReview(tab.Path);
@@ -114,6 +104,7 @@ namespace DocShelf.Desktop
             _pendingSection = section;
             _displayedPage = null;
             _readyPage = null;
+            _documentLoadErrorTxt.Text = null;
             _findDocumentBtn.IsEnabled = false;
             SetDocumentOutline(null);
             UpdateDocumentControls();
@@ -349,11 +340,6 @@ namespace DocShelf.Desktop
                     continue;
                 }
 
-                if (IsDocumentMissing(tab.Path))
-                {
-                    return ShowMissingDocument_async(tab.Path);
-                }
-
                 _syncingDocumentControls = true;
                 DOCUMENT_TABS.Insert(Math.Min(index, DOCUMENT_TABS.Count), tab);
                 _syncingDocumentControls = false;
@@ -378,6 +364,7 @@ namespace DocShelf.Desktop
             _displayedPage = null;
             _readyPage = null;
             ResetDocumentReview(null);
+            _documentLoadErrorTxt.Text = null;
             _findDocumentBtn.IsEnabled = false;
             SetDocumentOutline(null);
             UpdateDocumentControls();

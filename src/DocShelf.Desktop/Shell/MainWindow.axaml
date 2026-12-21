@@ -426,6 +426,12 @@
                     </ScrollViewer>
                     <Grid x:Name="_documentReaders" ColumnDefinitions="*,Auto,0">
                         <web:NativeWebView x:Name="_documentWebView" Margin="0,0,0,6" IsVisible="false" />
+                        <ScrollViewer x:Name="_documentLoadErrorPanel" IsVisible="False" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="28" Spacing="12" MaxWidth="660" HorizontalAlignment="Left">
+                                <SelectableTextBlock x:Name="_documentLoadErrorTxt" TextWrapping="Wrap" Foreground="{DynamicResource ReaderError}" />
+                                <Button Content="{DynamicResource UiReloadDocument}" Click="OnReloadActioned" Classes="ReaderOutlineButton" HorizontalAlignment="Left" />
+                            </StackPanel>
+                        </ScrollViewer>
                         <GridSplitter x:Name="_pinnedReaderSplitter" Grid.Column="1" Width="6" HorizontalAlignment="Stretch"
                                       ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Background="{DynamicResource ReaderBorder}" IsVisible="False" />
                         <DockPanel x:Name="_pinnedReader" Grid.Column="2" Margin="0,0,0,6" IsVisible="False">

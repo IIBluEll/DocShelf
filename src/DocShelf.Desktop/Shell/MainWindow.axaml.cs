@@ -13,6 +13,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using DocShelf.Core;
@@ -84,16 +85,21 @@ namespace DocShelf.Desktop
             target.AddHandler(DragDrop.DropEvent, drop);
         }
 
-        internal async Task OpenActivatedDocument_async(string path)
+        internal async Task HandleLaunch_async(string? path)
         {
             await _startupCompleted.Task;
-            if (!_isClosed && LocalDocumentPaths.IsSupportedDocument(path))
+            if (_isClosed)
             {
-                if (WindowState == WindowState.Minimized)
-                {
-                    WindowState = _lastVisibleWindowState;
-                }
-                Activate();
+                return;
+            }
+
+            if (WindowState == WindowState.Minimized)
+            {
+                WindowState = _lastVisibleWindowState;
+            }
+            Activate();
+            if (path is not null && LocalDocumentPaths.IsSupportedDocument(path))
+            {
                 await OpenDocument_async(path);
             }
         }
@@ -154,9 +160,10 @@ namespace DocShelf.Desktop
                 tab.Position = position;
                 _readyPage = null;
                 _displayedPage = page;
+                _documentLoadErrorTxt.Text = null;
+                UpdateDocumentReviewControls();
                 _findDocumentBtn.IsEnabled = false;
                 _toggleFavoriteBtn.IsEnabled = false;
-                UpdateDocumentReviewControls();
                 UpdateExportControls();
                 UpdateDocumentInfo();
                 SetDocumentOutline(page);
@@ -165,26 +172,25 @@ namespace DocShelf.Desktop
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
             }
+            catch (DecoderFallbackException)
+            {
+                if (!token.IsCancellationRequested)
+                {
+                    ShowDocumentLoadError(AppText.Get("UiDocumentEncodingError"));
+                }
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                 or COMException or InvalidOperationException)
             {
                 if (!token.IsCancellationRequested)
                 {
-                    _requestedReviewPath = null;
                     if (exception is FileNotFoundException or DirectoryNotFoundException)
                     {
-                        if (_recordRecentOnReady)
-                        {
-                            await ShowMissingDocument_async(path);
-                        }
-                        else
-                        {
-                            await RemoveMissingDocuments_async(path);
-                        }
+                        ShowDocumentLoadError(AppText.Format("UiDocumentUnavailable", path));
                     }
                     else
                     {
-                        SetDocumentStatus($"{Path.GetFileName(path)} · {exception.Message}");
+                        ShowDocumentLoadError($"{Path.GetFileName(path)} · {exception.Message}");
                     }
                 }
             }
@@ -206,9 +212,9 @@ namespace DocShelf.Desktop
                 try
                 {
                     using FileStream stream = LocalDocumentPaths.OpenRead(path, allowedRoot);
-                    using var reader = new StreamReader(stream);
-                    string text = await reader.ReadToEndAsync(token);
-                    return (text, reader.CurrentEncoding.WebName.ToUpperInvariant());
+                    var (text, encoding) = await DocumentTextEncoding.Read_async(
+                        stream, async reader => DocumentTextEncoding.Validate(await reader.ReadToEndAsync(token)), token);
+                    return (text, encoding.CodePage == 949 ? "CP949" : encoding.WebName.ToUpperInvariant());
                 }
                 catch (IOException) when (attempt < MAX_ATTEMPTS)
                 {
@@ -338,15 +344,7 @@ namespace DocShelf.Desktop
             await RefreshDocument_async();
         }
 
-        private async void OnReloadActioned(object sender, RoutedEventArgs eventArgs)
-        {
-            if (CurrentDocumentPath is { } path && IsDocumentMissing(path))
-            {
-                await ShowMissingDocument_async(path);
-                return;
-            }
-            await RefreshDocument_async(checkHistory: true);
-        }
+        private async void OnReloadActioned(object sender, RoutedEventArgs eventArgs) => await RefreshDocument_async(checkHistory: true);
 
         private Task RefreshDocument_async(bool checkHistory = false)
         {
@@ -480,8 +478,7 @@ namespace DocShelf.Desktop
         {
             if (page == _displayedPage && page.DocumentPath == CurrentDocumentPath)
             {
-                _requestedReviewPath = null;
-                SetDocumentStatus(AppText.Format("UiPreviewError", Path.GetFileName(page.DocumentPath)));
+                ShowDocumentLoadError(AppText.Format("UiPreviewError", Path.GetFileName(page.DocumentPath)));
             }
         }
 

@@ -11,6 +11,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -227,7 +228,7 @@ namespace DocShelf.Desktop
 
                         int nameMatchIndex = scope == WORKSPACE_SEARCH_SCOPE.FILE_NAME ? child.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) : -1;
                         WorkspaceTextMatch? textMatch = scope == WORKSPACE_SEARCH_SCOPE.CONTENTS
-                            ? FindWorkspaceText(child.Path, directory.Workspace.Path, query, cancellationToken) : null;
+                            ? await FindWorkspaceText_async(child.Path, directory.Workspace.Path, query, cancellationToken) : null;
                         if (nameMatchIndex >= 0 || textMatch is not null)
                         {
                             matches.Add(new WorkspaceSearchResult(child.Path, child.Name, nameMatchIndex, nameMatchIndex >= 0 ? query.Length : 0, textMatch));
@@ -237,7 +238,7 @@ namespace DocShelf.Desktop
                             }
                         }
                     }
-                    catch ( Exception exception ) when ( exception is IOException or UnauthorizedAccessException )
+                    catch ( Exception exception ) when ( exception is IOException or UnauthorizedAccessException or DecoderFallbackException )
                     {
                         skippedItem = true;
                     }
@@ -247,23 +248,27 @@ namespace DocShelf.Desktop
             return (matches, skippedItem);
         }
 
-        private static WorkspaceTextMatch? FindWorkspaceText(string path, string root, string query, CancellationToken cancellationToken)
+        private static async Task<WorkspaceTextMatch?> FindWorkspaceText_async(string path, string root, string query, CancellationToken cancellationToken)
         {
-            using var reader = new StreamReader(LocalDocumentPaths.OpenRead(path, root));
+            using FileStream stream = LocalDocumentPaths.OpenRead(path, root);
+            var (match, _) = await DocumentTextEncoding.Read_async<WorkspaceTextMatch?>(stream, SearchText_async, cancellationToken);
+            return match;
 
-            int lineNumber = 0;
-            while (reader.ReadLine() is { } line)
+            async Task<WorkspaceTextMatch?> SearchText_async(StreamReader reader)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                lineNumber++;
-                int column = line.IndexOf(query, StringComparison.OrdinalIgnoreCase);
-                if (column >= 0)
+                int lineNumber = 0;
+                while (await reader.ReadLineAsync(cancellationToken) is { } line)
                 {
-                    return new WorkspaceTextMatch(lineNumber, column, line, query);
+                    lineNumber++;
+                    int column = DocumentTextEncoding.Validate(line).IndexOf(query, StringComparison.OrdinalIgnoreCase);
+                    if (column >= 0)
+                    {
+                        return new WorkspaceTextMatch(lineNumber, column, line, query);
+                    }
                 }
-            }
 
-            return null;
+                return null;
+            }
         }
 
         private readonly TaskCompletionSource<bool> _startupCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);

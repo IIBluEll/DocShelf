@@ -5,6 +5,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -23,11 +24,6 @@ namespace DocShelf.Desktop
         {
             if (sender is not MenuItem { CommandParameter: DocumentTab tab } || !DOCUMENT_TABS.Contains(tab))
             {
-                return;
-            }
-            if (IsDocumentMissing(tab.Path))
-            {
-                await ShowMissingDocument_async(tab.Path);
                 return;
             }
             if (DOCUMENT_TABS.Count < 2)
@@ -147,7 +143,8 @@ namespace DocShelf.Desktop
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or COMException or NotImplementedException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DecoderFallbackException
+                or InvalidOperationException or COMException or NotImplementedException)
             {
                 if (!token.IsCancellationRequested)
                 {

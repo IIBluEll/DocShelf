@@ -49,7 +49,7 @@ namespace DocShelf.Desktop
                 return session with
                 {
                     Tabs = tabs.Where(tab => tab?.Path is { } path && Path.IsPathFullyQualified(path)
-                        && LocalDocumentPaths.IsSupportedDocument(path) && File.Exists(path)).ToArray()
+                        && LocalDocumentPaths.IsSupportedDocument(path)).ToArray()
                 };
             }
             catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)

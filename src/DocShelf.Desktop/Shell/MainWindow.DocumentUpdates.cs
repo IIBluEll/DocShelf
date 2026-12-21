@@ -20,7 +20,6 @@ namespace DocShelf.Desktop
         private readonly DispatcherTimer DOCUMENT_UPDATE_TIMER = new() { Interval = TimeSpan.FromMilliseconds(350) };
         private readonly DispatcherTimer DOCUMENT_UPDATE_NOTICE_TIMER = new() { Interval = TimeSpan.FromSeconds(7) };
         private long _documentUpdateSequence;
-        private bool _checkMissingDocuments;
         private string[] _documentUpdateNoticePaths = Array.Empty<string>();
 
         private void InitializeDocumentUpdates()
@@ -141,7 +140,6 @@ namespace DocShelf.Desktop
                     {
                         relevantStructure = known || (oldPath is not null && IsKnownUpdateDocument(oldPath));
                     }
-                    _checkMissingDocuments |= relevantStructure && eventArgs.ChangeType != WatcherChangeTypes.Created;
                 }
                 if (!known && !relevantStructure)
                 {
@@ -184,7 +182,6 @@ namespace DocShelf.Desktop
                         DOCUMENT_UPDATE_WATCHERS.Remove(watcher.Path);
                         watcher.Dispose();
                         SynchronizeDocumentUpdateWatchers();
-                        _ = RemoveMissingDocuments_async();
                     }
                 }, DispatcherPriority.Background);
             }
@@ -241,8 +238,6 @@ namespace DocShelf.Desktop
             }
             WORKSPACE_STRUCTURE_CHANGES.Clear();
             RefreshChangedWorkspaceTrees();
-            bool checkMissing = _checkMissingDocuments;
-            _checkMissingDocuments = false;
             var changed = new List<string>();
             foreach ((string path, long revision) in PENDING_DOCUMENT_UPDATES.OrderBy(entry => entry.Value).ToArray())
             {
@@ -288,10 +283,6 @@ namespace DocShelf.Desktop
                 UpdateDocumentUpdateNotice();
                 DOCUMENT_UPDATE_NOTICE_TIMER.Stop();
                 DOCUMENT_UPDATE_NOTICE_TIMER.Start();
-            }
-            if (checkMissing)
-            {
-                await RemoveMissingDocuments_async();
             }
         }
 
@@ -390,12 +381,6 @@ namespace DocShelf.Desktop
         {
             if (_documentUpdateNoticePaths.FirstOrDefault() is { } path)
             {
-                if (IsDocumentMissing(path))
-                {
-                    await ShowMissingDocument_async(path);
-                    return;
-                }
-
                 _requestedReviewPath = path;
                 if (string.Equals(path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase))
                 {

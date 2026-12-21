@@ -2,16 +2,19 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Win32.SafeHandles;
 
 namespace DocShelf.Desktop
 {
     internal static class SingleInstance
     {
         private const int MAX_PATH_BYTES = 128 * 1024;
+        private const string ACTIVATE_WINDOW = "\0";
         private static readonly TimeSpan REQUEST_TIMEOUT = TimeSpan.FromSeconds(2);
         public static readonly string NAME = GetInstanceName();
 
@@ -28,17 +31,18 @@ namespace DocShelf.Desktop
             return "DocShelf-" + Convert.ToHexString(hash.AsSpan(0, 12));
         }
 
-        public static void ForwardDocument(string[] args)
+        public static void ForwardLaunch(string[] args)
         {
-            if (args.Length != 1 || !LocalDocumentPaths.IsSupportedDocument(args[0]))
+            if (args.Length > 1 || (args.Length == 1 && !LocalDocumentPaths.IsSupportedDocument(args[0])))
             {
                 return;
             }
 
             try
             {
-                byte[] path = Encoding.UTF8.GetBytes(Path.GetFullPath(args[0]));
-                if (path.Length > MAX_PATH_BYTES)
+                string request = args.Length == 0 ? ACTIVATE_WINDOW : Path.GetFullPath(args[0]);
+                byte[] payload = Encoding.UTF8.GetBytes(request);
+                if (payload.Length > MAX_PATH_BYTES)
                 {
                     return;
                 }
@@ -46,16 +50,20 @@ namespace DocShelf.Desktop
                 using var timeout = new CancellationTokenSource(REQUEST_TIMEOUT);
                 using var pipe = new NamedPipeClientStream(".", NAME, PipeDirection.Out, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 pipe.ConnectAsync(timeout.Token).GetAwaiter().GetResult();
-                pipe.WriteAsync(path.AsMemory(), timeout.Token).AsTask().GetAwaiter().GetResult();
+                if (OperatingSystem.IsWindows() && GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint processId))
+                {
+                    AllowSetForegroundWindow(processId);
+                }
+                pipe.WriteAsync(payload.AsMemory(), timeout.Token).AsTask().GetAwaiter().GetResult();
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException
                 or OperationCanceledException or TimeoutException)
             {
-                Trace.TraceWarning("DocShelf could not forward the document to the running instance. {0}", exception.Message);
+                Trace.TraceWarning("DocShelf could not notify the running instance. {0}", exception.Message);
             }
         }
 
-        public static async Task ListenForDocuments_async(Action<string> onDocument, CancellationToken token)
+        public static async Task ListenForLaunches_async(Action<string?> onLaunch, CancellationToken token)
         {
             var buffer = new byte[MAX_PATH_BYTES + 1];
             try
@@ -73,10 +81,14 @@ namespace DocShelf.Desktop
                             cancellationToken: timeout.Token).ConfigureAwait(false);
                         if (length > 0 && length <= MAX_PATH_BYTES)
                         {
-                            string path = Encoding.UTF8.GetString(buffer, 0, length);
-                            if (Path.IsPathFullyQualified(path) && LocalDocumentPaths.IsSupportedDocument(path))
+                            string request = Encoding.UTF8.GetString(buffer, 0, length);
+                            if (request == ACTIVATE_WINDOW)
                             {
-                                onDocument(Path.GetFullPath(path));
+                                onLaunch(null);
+                            }
+                            else if (Path.IsPathFullyQualified(request) && LocalDocumentPaths.IsSupportedDocument(request))
+                            {
+                                onLaunch(Path.GetFullPath(request));
                             }
                         }
                     }
@@ -91,8 +103,16 @@ namespace DocShelf.Desktop
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
             {
-                Trace.TraceWarning("DocShelf could not listen for documents from another launch. {0}", exception.Message);
+                Trace.TraceWarning("DocShelf could not listen for requests from another launch. {0}", exception.Message);
             }
         }
+
+        [DllImport("kernel32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool AllowSetForegroundWindow(uint processId);
     }
 }

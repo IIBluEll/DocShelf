@@ -128,7 +128,6 @@ namespace DocShelf.Desktop
             UpdateDocumentLibraryControls();
             SynchronizeDocumentUpdateWatchers();
             SaveDocumentLibrary();
-            await RemoveMissingDocuments_async();
             if (_isClosed)
             {
                 return;
@@ -259,12 +258,6 @@ namespace DocShelf.Desktop
         {
             if (((sender as Button)?.CommandParameter ?? (sender as MenuItem)?.CommandParameter) is not DocumentLibraryEntry entry)
             {
-                return;
-            }
-
-            if (IsDocumentMissing(entry.Path))
-            {
-                await ShowMissingDocument_async(entry.Path);
                 return;
             }
 

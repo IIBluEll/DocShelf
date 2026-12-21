@@ -154,11 +154,13 @@ namespace DocShelf.Desktop
         {
             bool showReader = !IsSettingsOrSupportOpen && _activeDocumentTab is not null;
             bool showReview = showReader && IsDocumentReviewOpen;
+            bool showError = _documentLoadErrorTxt.Text is not null;
             _documentReviewPanel.IsVisible = showReview;
             _documentReviewIndex.IsVisible = showReview;
             _documentOutlinePanel.IsVisible = !showReview;
             _documentReadingActions.IsVisible = !showReview;
-            _documentWebView.IsVisible = showReader && !showReview;
+            _documentLoadErrorPanel.IsVisible = showReader && !showReview && showError;
+            _documentWebView.IsVisible = showReader && !showReview && !showError;
             _documentReviewBtn.IsVisible = showReader && (showReview || (_readyPage is { } page && SupportsDocumentHistory(page.DocumentPath)));
             _documentReviewBtn.SetResourceReference(ContentControl.ContentProperty, showReview ? "UiReviewBackToDocument" : "UiDocumentHistory");
             UpdateDocumentEditControls();
