@@ -80,7 +80,7 @@ namespace DocShelf.Desktop
             }
 
             bool visible = _pinnedDocumentTab is not null && _activeDocumentTab is not null && _pinnedDocumentTab != _activeDocumentTab
-                && !IsSettingsOrSupportOpen && !IsDocumentReviewOpen;
+                && !IsSidebarPageOpen && !IsDocumentReviewOpen;
             if (_pinnedReader.IsVisible != visible)
             {
                 _documentReaders.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);

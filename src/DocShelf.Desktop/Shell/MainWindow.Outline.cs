@@ -108,7 +108,7 @@ namespace DocShelf.Desktop
         {
             bool isFavorite = FindSectionFavorite(path, node.Heading.Anchor) is not null;
             node.Item.Header = isFavorite ? $"★ {node.Heading.Title}" : node.Heading.Title;
-            node.FavoriteAction.IsEnabled = _sectionFavoritesLoaded && !IsQuickStartDocument(path);
+            node.FavoriteAction.IsEnabled = _sectionFavoritesLoaded;
             node.FavoriteAction.SetResourceReference(MenuItem.HeaderProperty, isFavorite ? "UiRemoveSectionFavorite" : "UiAddSectionFavorite");
         }
 

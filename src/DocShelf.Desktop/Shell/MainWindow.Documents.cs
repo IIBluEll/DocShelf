@@ -78,7 +78,7 @@ namespace DocShelf.Desktop
 
         private Task ActivateDocumentTab_async(DocumentTab tab, WorkspaceTextMatch? workspaceMatch = null, SectionReference? section = null)
         {
-            DismissSettingsOrSupport();
+            DismissSidebarPage();
             RELOAD_TIMER.Stop();
             ResetDocumentReview(tab.Path);
             if (section is not null)
@@ -117,7 +117,7 @@ namespace DocShelf.Desktop
         private void UpdateDocumentControls()
         {
             bool settingsOpen = _settingsView is not null;
-            bool showReader = !IsSettingsOrSupportOpen && _activeDocumentTab is not null;
+            bool showReader = !IsSidebarPageOpen && _activeDocumentTab is not null;
             _syncingDocumentControls = true;
             _documentTabList.SelectedItem = showReader ? _activeDocumentTab : null;
             _syncingDocumentControls = false;
@@ -133,7 +133,9 @@ namespace DocShelf.Desktop
             _settingsNavBtn.Tag = settingsOpen ? "Active" : null;
             _supportPage.IsVisible = _showSupportPage;
             _supportNavBtn.Tag = _showSupportPage ? "Active" : null;
-            bool showHome = !showReader && !IsSettingsOrSupportOpen;
+            _userGuideHost.IsVisible = _userGuideView is not null;
+            _userGuideNavBtn.Tag = _userGuideHost.IsVisible ? "Active" : null;
+            bool showHome = !showReader && !IsSidebarPageOpen;
             _welcomePanel.IsVisible = showHome;
             UpdateStatusBarVisibility();
             _homeBtn.Tag = showHome ? "Active" : null;
@@ -234,7 +236,7 @@ namespace DocShelf.Desktop
             {
                 UpdateDocumentControls();
             }
-            else if (DOCUMENT_TABS.Count > 0 && !IsSettingsOrSupportOpen)
+            else if (DOCUMENT_TABS.Count > 0 && !IsSidebarPageOpen)
             {
                 await ActivateDocumentTab_async(DOCUMENT_TABS[Math.Min(index, DOCUMENT_TABS.Count - 1)]);
             }
@@ -309,7 +311,7 @@ namespace DocShelf.Desktop
             {
                 if (count == 1)
                 {
-                    CloseSettingsOrSupport();
+                    CloseSidebarPage();
                 }
                 return Task.CompletedTask;
             }
@@ -422,8 +424,7 @@ namespace DocShelf.Desktop
 
         private void SaveDocumentSession()
         {
-            var tabs = DOCUMENT_TABS.Where(tab => !IsQuickStartDocument(tab.Path))
-                .Select(tab => new SavedDocumentTab(tab.Path, tab.Mode, tab.Position)).ToArray();
+            var tabs = DOCUMENT_TABS.Select(tab => new SavedDocumentTab(tab.Path, tab.Mode, tab.Position)).ToArray();
             if (!_sessionLoaded && tabs.Length == 0)
             {
                 return;
@@ -431,8 +432,7 @@ namespace DocShelf.Desktop
 
             try
             {
-                string? activePath = IsQuickStartDocument(CurrentDocumentPath) ? null : CurrentDocumentPath;
-                SESSION_STORE.Save(new DocumentSession(activePath, tabs));
+                SESSION_STORE.Save(new DocumentSession(CurrentDocumentPath, tabs));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

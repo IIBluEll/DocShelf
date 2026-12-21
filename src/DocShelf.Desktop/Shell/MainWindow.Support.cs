@@ -18,7 +18,7 @@ namespace DocShelf.Desktop
         private const string SUPPORT_URL = "https://buymeacoffee.com/hmlee4135";
         private bool _showSupportPage;
 
-        private bool IsSettingsOrSupportOpen => _settingsView is not null || _showSupportPage;
+        private bool IsSidebarPageOpen => _settingsView is not null || _showSupportPage || _userGuideView is not null;
 
         private void OnShowSupportActioned(object sender, RoutedEventArgs eventArgs)
         {
@@ -27,13 +27,13 @@ namespace DocShelf.Desktop
                 return;
             }
 
-            DismissReaderSettings();
+            DismissSidebarPage();
             _showSupportPage = true;
             UpdateDocumentControls();
             UpdateDocumentLibraryControls();
         }
 
-        private bool DismissSettingsOrSupport()
+        private bool DismissSidebarPage()
         {
             if (_showSupportPage)
             {
@@ -41,7 +41,7 @@ namespace DocShelf.Desktop
                 return true;
             }
 
-            return DismissReaderSettings();
+            return DismissUserGuide() || DismissReaderSettings();
         }
 
         private void OnOpenSupportLinkActioned(object sender, RoutedEventArgs eventArgs)

@@ -95,8 +95,8 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <DockPanel x:Name="_workspaceSidebar" Grid.Column="0" Grid.RowSpan="3" Background="{DynamicResource ReaderSidebar}">
-                <StackPanel DockPanel.Dock="Top" Margin="12,10,12,8">
+            <Grid x:Name="_workspaceSidebar" Grid.Column="0" Grid.RowSpan="3" RowDefinitions="Auto,Auto,*,Auto" Background="{DynamicResource ReaderSidebar}">
+                <StackPanel Margin="12,10,12,8">
                     <Button x:Name="_homeBtn" Click="OnShowHomeActioned" AutomationProperties.Name="{DynamicResource UiHome}" Classes="ShellRowButton">
                         <DockPanel>
                             <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol AccentIcon" Content="&#xE80F;" Tag="{StaticResource ReaderIconHome}" />
@@ -110,7 +110,7 @@
                             <TextBlock Text="{DynamicResource UiOpenFile}" />
                         </DockPanel>
                     </Button>
-                    <Button Click="OnFocusWorkspaceSearchActioned" AutomationProperties.Name="{DynamicResource UiSearch}" Classes="ShellRowButton">
+                    <Button x:Name="_workspaceSearchBtn" Click="OnFocusWorkspaceSearchActioned" AutomationProperties.Name="{DynamicResource UiSearch}" Classes="ShellRowButton">
                         <DockPanel>
                             <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol AccentIcon" Content="&#xE721;" Tag="{StaticResource ReaderIconSearch}" />
                             <TextBlock DockPanel.Dock="Right" Text="{DynamicResource ShortcutSearch}" Classes="ShellShortcut" />
@@ -124,12 +124,12 @@
                         </DockPanel>
                     </Button>
                 </StackPanel>
-                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,1,0,0" Margin="12,0" Padding="0,8">
+                <Border Grid.Row="3" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,1,0,0" Margin="12,0" Padding="0,8">
                     <StackPanel>
-                        <Button Click="OnOpenQuickStartActioned" AutomationProperties.Name="{DynamicResource UiQuickStart}" Classes="ShellRowButton">
+                        <Button x:Name="_userGuideNavBtn" Click="OnOpenUserGuideActioned" AutomationProperties.Name="{DynamicResource UiUserGuide}" Classes="ShellRowButton">
                             <DockPanel>
                                 <ContentControl DockPanel.Dock="Left" Margin="0,0,10,0" Classes="ReaderSymbol AccentIcon" Content="&#xE946;" Tag="{StaticResource ReaderIconInfo}" />
-                                <TextBlock Text="{DynamicResource UiQuickStart}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{DynamicResource UiUserGuide}" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
                         </Button>
                         <Button x:Name="_settingsNavBtn" Click="OnOpenReaderSettingsActioned" AutomationProperties.Name="{DynamicResource UiSettings}" Classes="ShellRowButton">
@@ -147,49 +147,55 @@
                         </Button>
                     </StackPanel>
                 </Border>
-                <Expander x:Name="_workspaceSearchExpander" Classes="ReaderExpander" DockPanel.Dock="Top" Header="{DynamicResource UiSearchWorkspaces}" Margin="14,0,14,8" Foreground="{DynamicResource ReaderText}" IsVisible="false">
+                <Expander x:Name="_workspaceSearchExpander" Grid.Row="1" Classes="ReaderExpander" Header="{DynamicResource UiSearchWorkspaces}" Margin="14,0,14,0" Foreground="{DynamicResource ReaderText}" IsVisible="false">
                     <StackPanel>
                         <DockPanel Margin="0,4,0,0">
                             <Button DockPanel.Dock="Right" Content="{DynamicResource UiFind}" Margin="4,0,0,0" Padding="6,3" Click="OnWorkspaceSearchActioned" />
                             <TextBox x:Name="_workspaceSearchInput" Padding="6,4" AutomationProperties.Name="{DynamicResource UiWorkspaceQuery}" KeyDown="OnWorkspaceSearchKeyDownActioned" />
                         </DockPanel>
-                        <ComboBox x:Name="_workspaceSearchScope" SelectedIndex="0" HorizontalAlignment="Stretch" Margin="0,6,0,3"
-                                  AutomationProperties.Name="{DynamicResource UiWorkspaceSearchScope}">
-                            <ComboBoxItem Tag="FILE_NAME" Content="{DynamicResource UiSearchFileNames}" />
-                            <ComboBoxItem Tag="HEADINGS" Content="{DynamicResource UiSearchHeadings}" />
-                            <ComboBoxItem Tag="CONTENTS" Content="{DynamicResource UiSearchDocumentContents}" />
-                        </ComboBox>
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,3">
+                            <ComboBox x:Name="_workspaceSearchScope" SelectedIndex="0" HorizontalAlignment="Stretch"
+                                      AutomationProperties.Name="{DynamicResource UiWorkspaceSearchScope}">
+                                <ComboBoxItem Tag="FILE_NAME" Content="{DynamicResource UiSearchFileNames}" />
+                                <ComboBoxItem Tag="HEADINGS" Content="{DynamicResource UiSearchHeadings}" />
+                                <ComboBoxItem Tag="CONTENTS" Content="{DynamicResource UiSearchDocumentContents}" />
+                            </ComboBox>
+                            <Button Grid.Column="1" Content="{DynamicResource UiClose}" Margin="6,0,0,0" Padding="6,3"
+                                    VerticalAlignment="Stretch" Classes="ReaderOutlineButton" Click="OnFocusWorkspaceSearchActioned"
+                                    AutomationProperties.Name="{DynamicResource UiCloseWorkspaceSearch}" ToolTip.Tip="{DynamicResource UiCloseWorkspaceSearch}" />
+                        </Grid>
                         <TextBlock x:Name="_workspaceSearchStatusTxt" Foreground="{DynamicResource ReaderMuted}" Margin="3,2" TextWrapping="Wrap" />
-                        <ScrollViewer MaxHeight="110" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl x:Name="_workspaceSearchResults">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Click="OnWorkspaceSearchResultActioned" Classes="ShellRowButton" ToolTip.Tip="{Binding Details}">
-                                            <StackPanel Spacing="2">
-                                                <TextBlock TextTrimming="CharacterEllipsis">
-                                                    <Run Text="{Binding Prefix, Mode=OneWay}" />
-                                                    <Run Text="{Binding Match, Mode=OneWay}" FontWeight="SemiBold" />
-                                                    <Run Text="{Binding Suffix, Mode=OneWay}" />
-                                                </TextBlock>
-                                                <TextBlock IsVisible="{Binding HasTextMatch}" FontSize="11" Foreground="{DynamicResource ReaderMuted}"
-                                                           TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis">
-                                                    <Run Text="{Binding Location, Mode=OneWay}" />
-                                                    <Run Text=" · " />
-                                                    <Run Text="{Binding BeforeMatch, Mode=OneWay}" />
-                                                    <Run Text="{Binding MatchText, Mode=OneWay}" Foreground="{DynamicResource ReaderAccent}" FontWeight="SemiBold" />
-                                                    <Run Text="{Binding AfterMatch, Mode=OneWay}" />
-                                                </TextBlock>
-                                                <TextBlock IsVisible="{Binding HasSectionPath}" Text="{Binding SectionPath}" FontSize="11"
-                                                           Foreground="{DynamicResource ReaderMuted}" TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
                     </StackPanel>
                 </Expander>
-                <ScrollViewer Classes="ReaderSidebarScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,0,12,8">
+                <ScrollViewer x:Name="_workspaceSearchScroll" Grid.Row="2" Classes="ReaderSidebarScroll" IsVisible="{Binding IsExpanded, ElementName=_workspaceSearchExpander}"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="14,0,14,8">
+                    <ItemsControl x:Name="_workspaceSearchResults">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Click="OnWorkspaceSearchResultActioned" Classes="ShellRowButton" ToolTip.Tip="{Binding Details}">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Prefix, Mode=OneWay}" />
+                                            <Run Text="{Binding Match, Mode=OneWay}" FontWeight="SemiBold" />
+                                            <Run Text="{Binding Suffix, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding DisplayPath}" FontSize="11" Foreground="{DynamicResource ReaderMuted}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock IsVisible="{Binding HasTextMatch}" FontSize="11" Foreground="{DynamicResource ReaderMuted}"
+                                                   TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Location, Mode=OneWay}" />
+                                            <Run Text=" · " />
+                                            <Run Text="{Binding BeforeMatch, Mode=OneWay}" />
+                                            <Run Text="{Binding MatchText, Mode=OneWay}" Foreground="{DynamicResource ReaderAccent}" FontWeight="SemiBold" />
+                                            <Run Text="{Binding AfterMatch, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <ScrollViewer Grid.Row="2" Classes="ReaderSidebarScroll" IsVisible="{Binding !IsExpanded, ElementName=_workspaceSearchExpander}"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,0,12,8">
                     <StackPanel>
                         <Border Classes="ShellDivider" />
                         <Expander x:Name="_favoritesExpander" Header="{DynamicResource UiFavorites}" Classes="ReaderExpander" Margin="7,0,0,0" Foreground="{DynamicResource ReaderMuted}">
@@ -263,7 +269,7 @@
                         </ItemsControl>
                     </StackPanel>
                 </ScrollViewer>
-            </DockPanel>
+            </Grid>
             <GridSplitter x:Name="_workspaceSplitter" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Grid.Column="1" Grid.RowSpan="3" Width="4" HorizontalAlignment="Stretch" Background="{DynamicResource ReaderBorder}" DragCompleted="OnSidebarResizeCompletedActioned" />
             <DockPanel x:Name="_documentBar" Grid.Column="2" Grid.ColumnSpan="3" Grid.Row="0" Background="{DynamicResource ReaderSurface}" Margin="0,1,0,0" LastChildFill="True" IsVisible="false">
                 <Button DockPanel.Dock="Right" Content="+" Width="30" Height="30" Padding="0" Margin="3,3,9,3" FontSize="16" AutomationProperties.Name="{DynamicResource UiOpenDocumentInTab}" Click="OnOpenFileActioned" ToolTip.Tip="{DynamicResource UiOpenDocument}" />
@@ -489,6 +495,7 @@
                 </Grid>
             </DockPanel>
             <ContentControl x:Name="_settingsHost" Grid.Column="2" Grid.ColumnSpan="3" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsVisible="false" />
+            <ContentControl x:Name="_userGuideHost" Grid.Column="2" Grid.ColumnSpan="3" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsVisible="false" />
             <ScrollViewer x:Name="_supportPage" Grid.Column="2" Grid.ColumnSpan="3" Grid.Row="2" Background="{DynamicResource ReaderSurface}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsVisible="false">
                 <StackPanel MaxWidth="760" Margin="24,24,24,20">
                     <DockPanel Margin="0,0,0,8">

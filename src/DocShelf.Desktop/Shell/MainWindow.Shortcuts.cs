@@ -32,12 +32,12 @@ namespace DocShelf.Desktop
                 (Key.O, KeyModifiers.Control) => async () => await OpenFilePicker_async(),
                 (Key.K, KeyModifiers.Control) => FocusWorkspaceSearch,
                 (Key.B, KeyModifiers.Control) => ToggleWorkspaceSidebar,
-                (Key.W, KeyModifiers.Control) when IsSettingsOrSupportOpen => CloseSettingsOrSupport,
+                (Key.W, KeyModifiers.Control) when IsSidebarPageOpen => CloseSidebarPage,
                 (Key.W, KeyModifiers.Control) => async () => await CloseActiveDocumentTab_async(),
                 (Key.Tab, KeyModifiers.Control) => async () => await SwitchDocumentTab_async(1),
                 (Key.Tab, CONTROL_SHIFT) => async () => await SwitchDocumentTab_async(-1),
                 (Key.T, CONTROL_SHIFT) => async () => await ReopenClosedDocumentTab_async(),
-                (Key.F5, KeyModifiers.None) when !IsSettingsOrSupportOpen && !IsDocumentReviewOpen && CurrentDocumentPath is not null => async () => await RefreshDocument_async(checkHistory: true),
+                (Key.F5, KeyModifiers.None) when !IsSidebarPageOpen && !IsDocumentReviewOpen && CurrentDocumentPath is not null => async () => await RefreshDocument_async(checkHistory: true),
                 _ => null
             };
 
@@ -61,7 +61,7 @@ namespace DocShelf.Desktop
 
         private async void OnPreviewShortcutActioned(string key)
         {
-            if (_isClosed || IsSettingsOrSupportOpen)
+            if (_isClosed || IsSidebarPageOpen)
             {
                 return;
             }
@@ -99,6 +99,7 @@ namespace DocShelf.Desktop
             {
                 _workspaceSearchExpander.IsExpanded = false;
                 _workspaceSearchExpander.IsVisible = false;
+                _workspaceSearchBtn.Focus();
                 return;
             }
 
@@ -161,7 +162,7 @@ namespace DocShelf.Desktop
 
         private void UpdateTocVisibility()
         {
-            bool hasDocument = !IsSettingsOrSupportOpen && _activeDocumentTab is not null;
+            bool hasDocument = !IsSidebarPageOpen && _activeDocumentTab is not null;
             bool showOutline = hasDocument && (_showTocSidebar || IsDocumentReviewOpen);
             bool showRail = hasDocument && !showOutline;
             SetSidebarVisibility(_tocSidebar, _readerLayout.ColumnDefinitions[4], _tocSplitter, _readerLayout.ColumnDefinitions[3], _tocSidebarWidth,

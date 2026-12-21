@@ -14,16 +14,16 @@ namespace DocShelf.Desktop
 
         private void UpdateDocumentEditControls()
         {
-            bool showEdit = !IsSettingsOrSupportOpen && !IsDocumentReviewOpen && _activeDocumentTab is { } tab
-                && !LocalDocumentPaths.IsPlainText(tab.Path) && !IsQuickStartDocument(tab.Path);
+            bool showEdit = !IsSidebarPageOpen && !IsDocumentReviewOpen && _activeDocumentTab is { } tab
+                && !LocalDocumentPaths.IsPlainText(tab.Path);
             _editDocumentBtn.IsVisible = showEdit;
             _editDocumentBtn.IsEnabled = showEdit && !_isDocumentEditorOpen && _readyPage?.DocumentPath == _activeDocumentTab?.Path;
         }
 
         private async void OnEditDocumentActioned(object? sender, RoutedEventArgs eventArgs)
         {
-            if (_isDocumentEditorOpen || IsSettingsOrSupportOpen || IsDocumentReviewOpen || _activeDocumentTab is not { } tab
-                || _readyPage is not { IsPlainText: false } page || page.DocumentPath != tab.Path || IsQuickStartDocument(tab.Path))
+            if (_isDocumentEditorOpen || IsSidebarPageOpen || IsDocumentReviewOpen || _activeDocumentTab is not { } tab
+                || _readyPage is not { IsPlainText: false } page || page.DocumentPath != tab.Path)
             {
                 return;
             }
@@ -36,7 +36,7 @@ namespace DocShelf.Desktop
             try
             {
                 MarkdownEditFile file = await MarkdownEditFile.Load_async(path, root);
-                if (_isClosed || _activeDocumentTab != tab || IsSettingsOrSupportOpen || IsDocumentReviewOpen)
+                if (_isClosed || _activeDocumentTab != tab || IsSidebarPageOpen || IsDocumentReviewOpen)
                 {
                     return;
                 }
@@ -61,7 +61,7 @@ namespace DocShelf.Desktop
                     }
                     await CheckDocumentHistory_async(tab, recovered: false, savedText: editor.SavedText);
                 }
-                if ((savedHash is not null || editor.OriginalChanged) && _activeDocumentTab == tab && !IsSettingsOrSupportOpen)
+                if ((savedHash is not null || editor.OriginalChanged) && _activeDocumentTab == tab && !IsSidebarPageOpen)
                 {
                     await RefreshDocument_async();
                 }

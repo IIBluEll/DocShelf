@@ -52,15 +52,15 @@ namespace DocShelf.Desktop
                 return;
             }
 
+            DismissSidebarPage();
             var view = new ReaderSettingsView(_readerSettings);
             view.AppearanceChanged += PreviewReaderSettings;
             view.SaveRequested += SaveReaderSettings;
-            view.CancelRequested += CloseSettingsOrSupport;
+            view.CancelRequested += CloseSidebarPage;
             view.AddWorkspaceRequested += ChooseWorkspaceFolder_async;
             view.RenameWorkspaceRequested += RenameWorkspace_async;
             view.RemoveWorkspaceRequested += RemoveWorkspace_async;
             view.EditExclusionsRequested += EditWorkspaceExclusions_async;
-            _showSupportPage = false;
             _settingsView = view;
             _settingsHost.Content = view;
             UpdateWorkspaceButtons();
@@ -81,7 +81,7 @@ namespace DocShelf.Desktop
             {
                 READER_SETTINGS_STORE.Save(settings);
                 bool languageChanged = SetReaderSettings(settings);
-                CloseSettingsOrSupport();
+                CloseSidebarPage();
                 if (languageChanged && _activeDocumentTab is not null)
                 {
                     await RefreshDocument_async();
@@ -102,7 +102,7 @@ namespace DocShelf.Desktop
 
             view.AppearanceChanged -= PreviewReaderSettings;
             view.SaveRequested -= SaveReaderSettings;
-            view.CancelRequested -= CloseSettingsOrSupport;
+            view.CancelRequested -= CloseSidebarPage;
             view.AddWorkspaceRequested -= ChooseWorkspaceFolder_async;
             view.RenameWorkspaceRequested -= RenameWorkspace_async;
             view.RemoveWorkspaceRequested -= RemoveWorkspace_async;
@@ -113,18 +113,16 @@ namespace DocShelf.Desktop
             return true;
         }
 
-        private void CloseSettingsOrSupport()
+        private void CloseSidebarPage()
         {
-            bool supportWasOpen = _showSupportPage;
-            bool focusWasInPage = supportWasOpen ? _supportPage.IsKeyboardFocusWithin : _settingsView?.IsKeyboardFocusWithin == true;
-            if (DismissSettingsOrSupport())
+            Control? returnFocusTo = _userGuideView?.IsKeyboardFocusWithin == true ? _userGuideNavBtn
+                : _showSupportPage && _supportPage.IsKeyboardFocusWithin ? _supportNavBtn
+                : _settingsView?.IsKeyboardFocusWithin == true ? _settingsNavBtn : null;
+            if (DismissSidebarPage())
             {
                 UpdateDocumentControls();
                 UpdateDocumentLibraryControls();
-                if (focusWasInPage)
-                {
-                    (supportWasOpen ? _supportNavBtn : _settingsNavBtn).Focus();
-                }
+                returnFocusTo?.Focus();
                 if (_readyPage is { } page)
                 {
                     _ = ApplyPreviewAppearance_async(page);
@@ -190,7 +188,7 @@ namespace DocShelf.Desktop
                 if (!_isClosed && _appearanceSettings.Theme == APP_THEME.SYSTEM)
                 {
                     _settingsView?.UpdateSample(_appearanceSettings);
-                    await ApplyReaderAppearance_async(_appearanceSettings, updatePreview: !IsSettingsOrSupportOpen);
+                    await ApplyReaderAppearance_async(_appearanceSettings, updatePreview: !IsSidebarPageOpen);
                 }
             }, DispatcherPriority.Background);
         }

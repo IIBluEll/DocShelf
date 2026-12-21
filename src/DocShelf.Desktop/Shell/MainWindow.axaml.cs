@@ -374,7 +374,7 @@ namespace DocShelf.Desktop
 
         private async Task OpenDocumentFind_async(string findTerm = "")
         {
-            if (_isClosed || IsSettingsOrSupportOpen || IsDocumentReviewOpen || _readyPage is not { } page || _activeDocumentTab is not { } tab)
+            if (_isClosed || IsSidebarPageOpen || IsDocumentReviewOpen || _readyPage is not { } page || _activeDocumentTab is not { } tab)
             {
                 return;
             }
@@ -420,7 +420,7 @@ namespace DocShelf.Desktop
             ConfirmVisibleDocumentUpdate();
             UpdateDocumentEditControls();
             UpdateOutlineSelection(tab.Position);
-            _findDocumentBtn.IsEnabled = !IsSettingsOrSupportOpen && !IsDocumentReviewOpen;
+            _findDocumentBtn.IsEnabled = !IsSidebarPageOpen && !IsDocumentReviewOpen;
             UpdateExportControls();
             UpdateDocumentStatus();
             if (page.Appearance != GetDocumentAppearance())
@@ -437,7 +437,7 @@ namespace DocShelf.Desktop
             if (string.Equals(_requestedReviewPath, page.DocumentPath, StringComparison.OrdinalIgnoreCase))
             {
                 _requestedReviewPath = null;
-                if (SupportsDocumentHistory(page.DocumentPath) && !IsSettingsOrSupportOpen)
+                if (SupportsDocumentHistory(page.DocumentPath) && !IsSidebarPageOpen)
                 {
                     _ = ShowDocumentHistory_async(page.DocumentPath);
                     return;
@@ -587,6 +587,7 @@ namespace DocShelf.Desktop
             RememberDocumentReadingPosition(_activeDocumentTab);
             SaveDocumentLibrary();
             SaveDocumentSession();
+            DismissUserGuide();
             UnpinDocument();
             PREVIEW.Dispose();
             base.OnClosed(eventArgs);

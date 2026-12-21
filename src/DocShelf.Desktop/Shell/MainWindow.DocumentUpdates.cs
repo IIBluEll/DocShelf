@@ -119,7 +119,7 @@ namespace DocShelf.Desktop
                     PENDING_DOCUMENT_UPDATES[path] = ++_documentUpdateSequence;
                     DocumentTab? tab = FindDocumentTab(path);
                     _ = QueueDocumentHistory_async(path, tab is null ? GetWorkspaceFor(path) ?? watcher.Path : GetPreviewRoot(tab));
-                    if (string.Equals(path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase) && !IsSettingsOrSupportOpen)
+                    if (string.Equals(path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase) && !IsSidebarPageOpen)
                     {
                         // Ensure the visible reload includes the revision recorded by this watcher.
                         ScheduleRefresh();
@@ -324,7 +324,7 @@ namespace DocShelf.Desktop
 
         private void ConfirmVisibleDocumentUpdate()
         {
-            if (IsSettingsOrSupportOpen || IsDocumentReviewOpen || _readyPage is not { DocumentUpdateRevision: long revision } page)
+            if (IsSidebarPageOpen || IsDocumentReviewOpen || _readyPage is not { DocumentUpdateRevision: long revision } page)
             {
                 return;
             }
@@ -408,7 +408,7 @@ namespace DocShelf.Desktop
 
         private Task ConfirmActiveDocumentUpdate_async()
         {
-            CloseSettingsOrSupport();
+            CloseSidebarPage();
             if (IsDocumentReviewOpen || CurrentDocumentPath is not { } path
                 || (!UNREAD_DOCUMENT_UPDATES.ContainsKey(path) && !PENDING_DOCUMENT_UPDATES.ContainsKey(path)))
             {

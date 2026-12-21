@@ -165,11 +165,6 @@ namespace DocShelf.Desktop
 
         private void RecordDocumentOpened(DocumentTab tab)
         {
-            if (IsQuickStartDocument(tab.Path))
-            {
-                return;
-            }
-
             DateTimeOffset openedAt = DateTimeOffset.UtcNow;
             if (FindLibraryEntry(RECENT_DOCUMENTS, tab.Path) is { } previous)
             {
@@ -247,7 +242,7 @@ namespace DocShelf.Desktop
                 : _sectionFavoritesLoaded ? AppText.Get("UiNoSectionFavorites") : AppText.Get("UiSectionFavoritesLoadError");
 
             bool isFavorite = FindLibraryEntry(FAVORITE_DOCUMENTS, CurrentDocumentPath) is not null;
-            _toggleFavoriteBtn.IsEnabled = !IsSettingsOrSupportOpen && _favoriteDocumentsLoaded && _readyPage is not null;
+            _toggleFavoriteBtn.IsEnabled = !IsSidebarPageOpen && _favoriteDocumentsLoaded && _readyPage is not null;
             _toggleFavoriteBtn.Content = isFavorite ? "★" : "☆";
             string label = isFavorite ? AppText.Get("UiRemoveCurrentFavorite") : AppText.Get("UiAddFavorite");
             ToolTip.SetTip(_toggleFavoriteBtn, label);
@@ -303,7 +298,7 @@ namespace DocShelf.Desktop
 
         private void OnToggleFavoriteDocumentActioned(object sender, RoutedEventArgs eventArgs)
         {
-            if (IsSettingsOrSupportOpen || !_favoriteDocumentsLoaded || _activeDocumentTab is not { } tab || _readyPage is null)
+            if (IsSidebarPageOpen || !_favoriteDocumentsLoaded || _activeDocumentTab is not { } tab || _readyPage is null)
             {
                 return;
             }
@@ -345,8 +340,8 @@ namespace DocShelf.Desktop
 
         private void OnToggleSectionFavoriteActioned(object? sender, RoutedEventArgs eventArgs)
         {
-            if (!_sectionFavoritesLoaded || IsSettingsOrSupportOpen || IsDocumentReviewOpen || _readyPage is not { } page
-                || IsQuickStartDocument(page.DocumentPath) || sender is not MenuItem { CommandParameter: TocItem heading }
+            if (!_sectionFavoritesLoaded || IsSidebarPageOpen || IsDocumentReviewOpen || _readyPage is not { } page
+                || sender is not MenuItem { CommandParameter: TocItem heading }
                 || !OUTLINE_NODES.TryGetValue(heading.Anchor, out OutlineNode? node) || !ReferenceEquals(node.Heading, heading))
             {
                 return;

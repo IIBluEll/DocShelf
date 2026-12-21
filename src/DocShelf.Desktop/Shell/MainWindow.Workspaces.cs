@@ -56,8 +56,7 @@ namespace DocShelf.Desktop
 
         private sealed record WorkspaceTextMatch(int Line, int Column, string LineText, string Query);
 
-        private sealed record WorkspaceSearchResult(string Path, string Name, int NameMatchIndex, int NameMatchLength, WorkspaceTextMatch? TextMatch,
-            SectionReference? Section = null, string? SectionPath = null)
+        private sealed record WorkspaceSearchResult(string Path, string Name, string DisplayPath, int NameMatchIndex, int NameMatchLength, WorkspaceTextMatch? TextMatch, SectionReference? Section = null)
         {
             public string Prefix => NameMatchLength == 0 ? Name : Name.Substring(0, NameMatchIndex);
             public string Match => NameMatchLength == 0 ? string.Empty : Name.Substring(NameMatchIndex, NameMatchLength);
@@ -65,7 +64,6 @@ namespace DocShelf.Desktop
             public bool HasTextMatch => TextMatch is not null;
             public string? Location => TextMatch is { } hit ? AppText.Format("UiWorkspaceSearchLine", hit.Line) : null;
             public string? MatchText => TextMatch is { } hit ? hit.LineText.Substring(hit.Column, hit.Query.Length) : null;
-            public bool HasSectionPath => SectionPath is not null;
             public string Details => TextMatch is { } hit ? $"{Path}\n{Location} · {hit.LineText}" : Section is { } section ? $"{Path}\n{section.Title}" : Path;
             public string? BeforeMatch => TextMatch is { } hit
                 ? (hit.Column > 20 ? "…" : string.Empty) + hit.LineText.Substring(Math.Max(0, hit.Column - 20), Math.Min(hit.Column, 20)) : null;
@@ -127,6 +125,7 @@ namespace DocShelf.Desktop
                 }
 
                 _workspaceSearchResults.ItemsSource = result.Matches.Take(WORKSPACE_SEARCH_LIMIT).ToArray();
+                _workspaceSearchScroll.Offset = default;
 
                 string status = FormatWorkspaceSearchStatus(result.Matches.Count, scope);
 
@@ -189,6 +188,8 @@ namespace DocShelf.Desktop
                     continue;
                 }
 
+                string relativeFolder = Path.GetRelativePath(directory.Workspace.Path, directory.Folder);
+                string displayFolder = relativeFolder == "." ? directory.Workspace.DisplayName : $"{directory.Workspace.DisplayName} / {relativeFolder}";
                 foreach ( WorkspaceEntry child in children )
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -208,7 +209,7 @@ namespace DocShelf.Desktop
                             }
                             var (markdown, _) = await ReadDocumentText_async(child.Path, directory.Workspace.Path, cancellationToken);
                             cancellationToken.ThrowIfCancellationRequested();
-                            string relativePath = $"{directory.Workspace.DisplayName} / {Path.GetRelativePath(directory.Workspace.Path, child.Path)}";
+                            string displayPath = $"{displayFolder} / {child.Name}";
                             foreach (TocItem heading in MarkdownRenderer.ParseHeadings(markdown))
                             {
                                 cancellationToken.ThrowIfCancellationRequested();
@@ -216,7 +217,7 @@ namespace DocShelf.Desktop
                                 if (index >= 0)
                                 {
                                     var section = new SectionReference(heading.Anchor, heading.Title);
-                                    matches.Add(new WorkspaceSearchResult(child.Path, heading.Title, index, query.Length, null, section, relativePath));
+                                    matches.Add(new WorkspaceSearchResult(child.Path, heading.Title, displayPath, index, query.Length, null, section));
                                     if (matches.Count > WORKSPACE_SEARCH_LIMIT)
                                     {
                                         return (matches, skippedItem);
@@ -231,7 +232,7 @@ namespace DocShelf.Desktop
                             ? await FindWorkspaceText_async(child.Path, directory.Workspace.Path, query, cancellationToken) : null;
                         if (nameMatchIndex >= 0 || textMatch is not null)
                         {
-                            matches.Add(new WorkspaceSearchResult(child.Path, child.Name, nameMatchIndex, nameMatchIndex >= 0 ? query.Length : 0, textMatch));
+                            matches.Add(new WorkspaceSearchResult(child.Path, child.Name, displayFolder, nameMatchIndex, nameMatchIndex >= 0 ? query.Length : 0, textMatch));
                             if (matches.Count > WORKSPACE_SEARCH_LIMIT)
                             {
                                 return (matches, skippedItem);
@@ -282,6 +283,11 @@ namespace DocShelf.Desktop
             finally
             {
                 _startupCompleted.TrySetResult(true);
+            }
+
+            if (!_isClosed && !_userGuideOpened && !File.Exists(USER_GUIDE_MARKER_PATH))
+            {
+                ShowUserGuide();
             }
         }
 
@@ -337,7 +343,7 @@ namespace DocShelf.Desktop
             if (!_isClosed && _activeDocumentTab is null)
             {
                 await OpenStartupDocument_async();
-                if (!_isClosed && !_homeRequested && !IsSettingsOrSupportOpen && _activeDocumentTab is null
+                if (!_isClosed && !_homeRequested && !IsSidebarPageOpen && _activeDocumentTab is null
                     && _readerSettings.StartupView == STARTUP_VIEW.LAST_DOCUMENT)
                 {
                     if (restoredTab is not null && !IsDocumentMissing(restoredTab.Path))
@@ -528,7 +534,7 @@ namespace DocShelf.Desktop
         {
             if (!_syncingWorkspaceTree && eventArgs.AddedItems.OfType<TreeViewItem>().LastOrDefault() is
                 { Tag: WorkspaceEntry { IsDirectory: false } entry }
-                && (IsSettingsOrSupportOpen || !string.Equals(entry.Path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase))
+                && (IsSidebarPageOpen || !string.Equals(entry.Path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase))
                 && GetWorkspaceFor(entry.Path) is { } root)
             {
                 await OpenDocument_async(entry.Path, root);

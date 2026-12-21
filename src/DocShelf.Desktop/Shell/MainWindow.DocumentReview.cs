@@ -34,7 +34,7 @@ namespace DocShelf.Desktop
 
         private static bool SupportsDocumentHistory(string path)
         {
-            return !LocalDocumentPaths.IsPlainText(path) && !IsQuickStartDocument(path);
+            return !LocalDocumentPaths.IsPlainText(path);
         }
 
         private void ResetDocumentReview(string? nextPath)
@@ -152,7 +152,7 @@ namespace DocShelf.Desktop
 
         private void UpdateDocumentReviewControls()
         {
-            bool showReader = !IsSettingsOrSupportOpen && _activeDocumentTab is not null;
+            bool showReader = !IsSidebarPageOpen && _activeDocumentTab is not null;
             bool showReview = showReader && IsDocumentReviewOpen;
             bool showError = _documentLoadErrorTxt.Text is not null;
             _documentReviewPanel.IsVisible = showReview;

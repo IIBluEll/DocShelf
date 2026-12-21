@@ -161,7 +161,7 @@ namespace DocShelf.Desktop
                 return;
             }
 
-            string? path = IsSettingsOrSupportOpen ? null : CurrentDocumentPath;
+            string? path = IsSidebarPageOpen ? null : CurrentDocumentPath;
             TreeViewItem? selectedItem = _workspaceTree.SelectedItem as TreeViewItem;
             TreeViewItem? target = null;
             if (path is not null && GetWorkspaceFor(path) is { } root && FindWorkspaceRoot(root) is { } rootItem)

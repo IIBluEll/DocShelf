@@ -58,7 +58,7 @@ Codex나 에디터에서 계속 수정하는 문서를 옆에 열어 두고 검�
 
 ![워크스페이스의 폴더 표시 옵션과 제외 폴더 버튼](src/DocShelf.Desktop/Guide/images/workspaces.png)
 
-앱을 사용하면서 도움말이 필요하면 왼쪽 아래 **시작 안내서**를 누르세요. [시작 안내서 보기](src/DocShelf.Desktop/Guide/Quick-Start.md)
+첫 실행에는 사용 설명서가 열립니다. 다음에 도움말이 필요하면 왼쪽 아래 **사용 설명서**를 누르세요. [사용 설명서 목차](src/DocShelf.Desktop/Guide/Quick-Start.md)
 
 ## 라이선스
 
@@ -132,7 +132,7 @@ With **Refresh when files change** enabled, DocShelf reloads a document when Cod
 
 ![Workspace settings for folder visibility and excluded folders](src/DocShelf.Desktop/Guide/images/workspaces.png)
 
-You can also open the guide from **Quick start (Korean)** at the bottom of the app's sidebar. [Read the Quick Start in English](src/DocShelf.Desktop/Guide/Quick-Start.md#english)
+The User Guide opens on first launch. To reopen it, choose **User Guide** at the bottom of the sidebar. [Browse the guide in English](src/DocShelf.Desktop/Guide/Quick-Start.md#english)
 
 ### License
 

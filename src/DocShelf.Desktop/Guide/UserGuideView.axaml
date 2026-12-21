@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:web="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.WebView"
+             x:Class="DocShelf.Desktop.UserGuideView" Background="{DynamicResource ReaderSurface}">
+    <Grid RowDefinitions="Auto,*">
+        <Border Padding="18,12" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Image Width="24" Height="24" Source="avares://DocShelf.Desktop/Assets/DocShelf.png" />
+                    <TextBlock Text="{DynamicResource UiUserGuide}" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="{DynamicResource UiGuideBack}" Classes="ReaderOutlineButton" Click="OnCloseGuideActioned" />
+            </Grid>
+        </Border>
+        <Grid Grid.Row="1" ColumnDefinitions="198,*">
+            <Border Background="{DynamicResource ReaderSidebar}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,0,1,0">
+                <ListBox x:Name="_guideTopicsList" Margin="8,10" Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         AutomationProperties.Name="{DynamicResource UiGuideTopics}">
+                    <ListBoxItem Tag="getting-started" Content="{DynamicResource UiGuideGettingStarted}" />
+                    <ListBoxItem Tag="workspaces" Content="{DynamicResource UiGuideWorkspaces}" />
+                    <ListBoxItem Tag="search" Content="{DynamicResource UiGuideSearch}" />
+                    <ListBoxItem Tag="reading" Content="{DynamicResource UiGuideReading}" />
+                    <ListBoxItem Tag="library" Content="{DynamicResource UiGuideLibrary}" />
+                    <ListBoxItem Tag="editing" Content="{DynamicResource UiGuideEditing}" />
+                    <ListBoxItem Tag="export" Content="{DynamicResource UiGuideExport}" />
+                    <ListBoxItem Tag="settings" Content="{DynamicResource UiGuideSettings}" />
+                </ListBox>
+            </Border>
+            <Grid Grid.Column="1">
+                <TextBlock x:Name="_guideStatusTxt" Text="{DynamicResource UiLoading}" Margin="22,18" TextWrapping="Wrap"
+                           Foreground="{DynamicResource ReaderMuted}" />
+                <web:NativeWebView x:Name="_guideWebView" IsVisible="False" />
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

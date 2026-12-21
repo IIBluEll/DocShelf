@@ -17,11 +17,7 @@ namespace DocShelf.Desktop
     public partial class MainWindow
     {
         private const double COMPACT_HOME_WIDTH = 550;
-        private static readonly string QUICK_START_PATH = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Guide", "Quick-Start.md"));
         private bool _homeRequested;
-
-        private static bool IsQuickStartDocument(string? path) => string.Equals(path, QUICK_START_PATH,
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
         private sealed record HomeDocumentRow(DocumentLibraryEntry Entry, string? Details, string? ActiveTag = null, bool HasUnreadUpdate = false)
         {
@@ -55,7 +51,7 @@ namespace DocShelf.Desktop
         private void OnShowHomeActioned(object sender, RoutedEventArgs eventArgs)
         {
             _homeRequested = true;
-            bool pageClosed = DismissSettingsOrSupport();
+            bool pageClosed = DismissSidebarPage();
             if (_activeDocumentTab is not null)
             {
                 ClearActiveDocument();
@@ -65,11 +61,6 @@ namespace DocShelf.Desktop
                 UpdateDocumentControls();
                 UpdateDocumentLibraryControls();
             }
-        }
-
-        private async void OnOpenQuickStartActioned(object? sender, RoutedEventArgs eventArgs)
-        {
-            await OpenDocument_async(QUICK_START_PATH, Path.GetDirectoryName(QUICK_START_PATH));
         }
 
         private void OnHomeContentSizeChangedActioned(object sender, SizeChangedEventArgs eventArgs)
@@ -164,7 +155,7 @@ namespace DocShelf.Desktop
             }).ToArray();
 
             HomeDocumentRow[] standalone = STANDALONE_DOCUMENTS.Where(entry => GetWorkspaceFor(entry.Path) is null)
-                .Select(entry => new HomeDocumentRow(entry, null, !IsSettingsOrSupportOpen && string.Equals(entry.Path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase)
+                .Select(entry => new HomeDocumentRow(entry, null, !IsSidebarPageOpen && string.Equals(entry.Path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase)
                     ? "Active" : null, UNREAD_DOCUMENT_UPDATES.ContainsKey(entry.Path))).ToArray();
             _standaloneDocumentsList.ItemsSource = standalone;
             _standaloneEmptyTxt.IsVisible = standalone.Length == 0;

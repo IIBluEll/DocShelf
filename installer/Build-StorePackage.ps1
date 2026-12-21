@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string] $MakeAppxPath)
+param([string] $MakeAppxPath, [string] $MakePriPath)
 
 $ErrorActionPreference = 'Stop'
 
@@ -16,6 +16,13 @@ if (-not $MakeAppxPath) {
     throw 'Install the Windows SDK or specify its MakeAppx.exe with -MakeAppxPath.'
 }
 $MakeAppxPath = (Get-Item -LiteralPath $MakeAppxPath).FullName
+if (-not $MakePriPath) {
+    $MakePriPath = Join-Path (Split-Path -Parent $MakeAppxPath) 'MakePri.exe'
+}
+if (-not (Test-Path -LiteralPath $MakePriPath -PathType Leaf)) {
+    throw 'Install MakePri.exe from the Windows SDK for UWP Managed Apps or specify it with -MakePriPath.'
+}
+$MakePriPath = (Get-Item -LiteralPath $MakePriPath).FullName
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $buildProperties = [xml](Get-Content -LiteralPath (Join-Path $repositoryRoot 'Directory.Build.props') -Raw)
@@ -49,16 +56,30 @@ try {
     $manifestPath = Join-Path $PSScriptRoot 'store/AppxManifest.xml'
     $manifest = [xml](Get-Content -LiteralPath $manifestPath -Raw)
     $manifest.Package.Identity.SetAttribute('Version', "$version.0")
-    $manifest.Save((Join-Path $publishPath 'AppxManifest.xml'))
+    $packageManifestPath = Join-Path $publishPath 'AppxManifest.xml'
+    $manifest.Save($packageManifestPath)
     Copy-Item -LiteralPath (Join-Path $repositoryRoot 'LICENSE') -Destination $publishPath
 
     Add-Type -AssemblyName PresentationCore
     $iconPath = Join-Path $repositoryRoot 'src/DocShelf.Desktop/Assets/DocShelf.ico'
     $icon = [System.Windows.Media.Imaging.IconBitmapDecoder]::new([Uri]$iconPath, 'PreservePixelFormat', 'OnLoad')
-    $source = $icon.Frames | Sort-Object PixelWidth -Descending | Select-Object -First 1
+    $largestFrame = $icon.Frames | Sort-Object PixelWidth -Descending | Select-Object -First 1
+    $framesBySize = @{}
+    foreach ($frame in $icon.Frames) {
+        $framesBySize[$frame.PixelWidth] = $frame
+    }
     $assetsPath = (New-Item -ItemType Directory -Path (Join-Path $publishPath 'Assets') -Force).FullName
     $logos = [ordered]@{ 'StoreLogo.png' = 50; 'Square150x150Logo.png' = 150; 'Square44x44Logo.png' = 44 }
+    foreach ($size in 16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256) {
+        $logos["Square44x44Logo.targetsize-$size.png"] = $size
+        $logos["Square44x44Logo.targetsize-${size}_altform-unplated.png"] = $size
+        $logos["Square44x44Logo.targetsize-${size}_altform-lightunplated.png"] = $size
+    }
     foreach ($logo in $logos.GetEnumerator()) {
+        $source = $framesBySize[$logo.Value]
+        if ($null -eq $source) {
+            $source = $largestFrame
+        }
         $transform = [System.Windows.Media.ScaleTransform]::new($logo.Value / $source.PixelWidth, $logo.Value / $source.PixelHeight)
         $bitmap = [System.Windows.Media.Imaging.TransformedBitmap]::new($source, $transform)
         $encoder = [System.Windows.Media.Imaging.PngBitmapEncoder]::new()
@@ -67,6 +88,16 @@ try {
         try { $encoder.Save($stream) }
         finally { $stream.Dispose() }
     }
+
+    $logoListPath = Join-Path $publishPath 'StoreIcons.resfiles'
+    $logos.Keys | ForEach-Object { "Assets\$_" } | Set-Content -LiteralPath $logoListPath -Encoding Ascii
+    $priConfigPath = Join-Path $PSScriptRoot 'store/priconfig.xml'
+    $priPath = Join-Path $publishPath 'resources.pri'
+    & $MakePriPath new /pr $publishPath /cf $priConfigPath /mn $packageManifestPath /of $priPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "MakePri failed with exit code $LASTEXITCODE."
+    }
+    Remove-Item -LiteralPath $logoListPath
 
     $packageName = "DocShelf-$version-win-x64.msix"
     $builtPackage = Join-Path $buildPath $packageName

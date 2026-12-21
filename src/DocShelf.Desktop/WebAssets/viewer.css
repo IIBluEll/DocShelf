@@ -173,6 +173,9 @@ main :not(pre) > code { padding: 2px 5px; }
 table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
 th, td { border: 1px solid var(--line); padding: 6px 12px; text-align: left; }
 th { background: var(--header); color: var(--title); }
+@media screen {
+    .document-layout th { overflow-wrap: normal; word-break: keep-all; }
+}
 .diagram { display: block; margin: 16px auto; background: #fdfdfe; border-radius: 5px; }
 .diagram-error { padding: 8px 12px; background: #fff1ef; color: #8a2c20; white-space: pre-wrap; }
 
