@@ -21,11 +21,16 @@ namespace DocShelf.Desktop
             FOLDER_NAME = string.Empty;
         }
 
-        internal WorkspaceNameWindow(RegisteredWorkspace workspace) : this()
+        internal WorkspaceNameWindow(RegisteredWorkspace workspace, bool adding = false) : this()
         {
             FOLDER_NAME = RegisteredWorkspace.GetFolderName(workspace.Path);
             _workspacePathTxt.Text = workspace.Path;
             _workspaceNameInput.Text = workspace.DisplayName;
+            if (adding)
+            {
+                this.SetResourceReference(TitleProperty, "UiAddWorkspace");
+                _confirmWorkspaceNameBtn.SetResourceReference(ContentControl.ContentProperty, "UiAdd");
+            }
         }
 
         internal string? CustomName { get; private set; }

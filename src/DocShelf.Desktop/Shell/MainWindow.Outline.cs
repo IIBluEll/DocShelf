@@ -9,6 +9,8 @@ using Avalonia.VisualTree;
 using Avalonia.Platform.Storage;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using DocShelf.Core;
 
 namespace DocShelf.Desktop
@@ -18,7 +20,24 @@ namespace DocShelf.Desktop
         private readonly Dictionary<string, OutlineNode> OUTLINE_NODES = new(StringComparer.Ordinal);
         private string? _outlineDocumentPath;
 
-        private sealed record OutlineNode(TocItem Heading, TreeViewItem Item, OutlineNode? Parent);
+        private sealed record OutlineNode(TocItem Heading, TreeViewItem Item, OutlineNode? Parent, MenuItem FavoriteAction);
+
+        private async Task JumpToSection_async(PreviewPage page, SectionReference section)
+        {
+            TocItem? heading = page.Headings.FirstOrDefault(item => item.Anchor == section.Anchor && item.Title == section.Title);
+            if (heading is null)
+            {
+                TocItem[] sameTitles = page.Headings.Where(item => item.Title == section.Title).Take(2).ToArray();
+                if (sameTitles.Length != 1)
+                {
+                    SetDocumentStatus(AppText.Format("UiSectionUnavailable", section.Title));
+                    return;
+                }
+                heading = sameTitles[0];
+            }
+
+            await JumpToHeading_async(heading.Anchor);
+        }
 
         private void SetDocumentOutline(PreviewPage? page)
         {
@@ -60,13 +79,37 @@ namespace DocShelf.Desktop
                     IsExpanded = !collapsed.Contains(heading.Anchor)
                 };
                 ToolTip.SetTip(item, heading.Title);
-                var node = new OutlineNode(heading, item, parent);
+                var favorite = new MenuItem { CommandParameter = heading };
+                favorite.Click += OnToggleSectionFavoriteActioned;
+                item.ContextRequested += OnTreeItemContextRequestedActioned;
+                item.ContextMenu = new ContextMenu { ItemsSource = new[] { favorite } };
+                var node = new OutlineNode(heading, item, parent, favorite);
+                UpdateOutlineSectionFavorite(node, page.DocumentPath);
                 (parent?.Item.Items ?? _tocTree.Items).Add(item);
                 OUTLINE_NODES.Add(heading.Anchor, node);
                 ancestors.Push(node);
                 item.Expanded += OnOutlineBranchChangedActioned;
                 item.Collapsed += OnOutlineBranchChangedActioned;
             }
+        }
+
+        private void RefreshOutlineSectionFavorites()
+        {
+            if (_outlineDocumentPath is { } path)
+            {
+                foreach (OutlineNode node in OUTLINE_NODES.Values)
+                {
+                    UpdateOutlineSectionFavorite(node, path);
+                }
+            }
+        }
+
+        private void UpdateOutlineSectionFavorite(OutlineNode node, string path)
+        {
+            bool isFavorite = FindSectionFavorite(path, node.Heading.Anchor) is not null;
+            node.Item.Header = isFavorite ? $"★ {node.Heading.Title}" : node.Heading.Title;
+            node.FavoriteAction.IsEnabled = _sectionFavoritesLoaded && !IsQuickStartDocument(path);
+            node.FavoriteAction.SetResourceReference(MenuItem.HeaderProperty, isFavorite ? "UiRemoveSectionFavorite" : "UiAddSectionFavorite");
         }
 
         private void UpdateOutlineSelection(ReadingPosition position)
@@ -107,6 +150,11 @@ namespace DocShelf.Desktop
 
         private async void OnTocMouseUpActioned(object? sender, PointerReleasedEventArgs eventArgs)
         {
+            if (eventArgs.InitialPressMouseButton == MouseButton.Right)
+            {
+                return;
+            }
+
             for (var element = eventArgs.Source as Visual; element is not null; element = GetHitParent(element))
             {
                 if (element is ToggleButton || ReferenceEquals(element, _tocTree))

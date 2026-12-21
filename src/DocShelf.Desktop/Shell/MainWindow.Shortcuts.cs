@@ -37,7 +37,7 @@ namespace DocShelf.Desktop
                 (Key.Tab, KeyModifiers.Control) => async () => await SwitchDocumentTab_async(1),
                 (Key.Tab, CONTROL_SHIFT) => async () => await SwitchDocumentTab_async(-1),
                 (Key.T, CONTROL_SHIFT) => async () => await ReopenClosedDocumentTab_async(),
-                (Key.F5, KeyModifiers.None) when !IsSettingsOrSupportOpen && !IsDocumentReviewOpen && CurrentDocumentPath is not null => async () => await RefreshDocument_async(),
+                (Key.F5, KeyModifiers.None) when !IsSettingsOrSupportOpen && !IsDocumentReviewOpen && CurrentDocumentPath is not null => async () => await RefreshDocument_async(checkHistory: true),
                 _ => null
             };
 
@@ -76,7 +76,7 @@ namespace DocShelf.Desktop
                 case "tab": await SwitchDocumentTab_async(1); break;
                 case "shift+tab": await SwitchDocumentTab_async(-1); break;
                 case "shift+t": await ReopenClosedDocumentTab_async(); break;
-                case "f5": await RefreshDocument_async(); break;
+                case "f5": await RefreshDocument_async(checkHistory: true); break;
             }
         }
 

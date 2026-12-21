@@ -238,7 +238,7 @@ namespace DocShelf.Desktop
                 remove.SetResourceReference(MenuItem.HeaderProperty, "UiRemoveWorkspace");
                 remove.Click += OnRemoveWorkspaceActioned;
                 // Filter bubbled requests before Avalonia attaches its menu handler.
-                item.ContextRequested += OnWorkspaceRootContextRequestedActioned;
+                item.ContextRequested += OnTreeItemContextRequestedActioned;
                 item.ContextMenu = new ContextMenu { ItemsSource = new Control[] { rename, exclusions, new Separator(), remove } };
             }
 
@@ -256,7 +256,7 @@ namespace DocShelf.Desktop
             return item;
         }
 
-        private static void OnWorkspaceRootContextRequestedActioned(object? sender, ContextRequestedEventArgs eventArgs)
+        private static void OnTreeItemContextRequestedActioned(object? sender, ContextRequestedEventArgs eventArgs)
         {
             if (eventArgs.Source is not Visual source || !ReferenceEquals(source.FindAncestorOfType<TreeViewItem>(includeSelf: true), sender))
             {

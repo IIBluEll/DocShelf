@@ -7,14 +7,16 @@
 ## 홈에서 시작하기
 
 - **파일 열기**를 누르거나 파일을 끌어 놓습니다. `.md`, `.markdown`, `.txt` 파일을 열 수 있습니다.
-- 폴더 단위로 문서를 보려면 **워크스페이스 추가**를 누르고 프로젝트 폴더를 선택합니다.
+- 폴더 단위로 문서를 보려면 **워크스페이스 추가**에서 프로젝트 폴더를 고르고 표시 이름을 확인한 뒤 **추가**를 누릅니다.
 
 ![파일 열기, 워크스페이스 추가, 파일 끌어 놓기 버튼이 있는 홈](images/home.png)
 
 ## 문서 찾아서 읽기
 
-- 왼쪽 **검색**에서 워크스페이스의 파일 이름을 찾습니다. 본문까지 찾으려면 **문서 내용에서 찾기**를 체크합니다.
+- 왼쪽 **검색** 또는 `Ctrl+K`에서 검색 범위를 고릅니다. **섹션 제목**으로 찾은 결과를 누르면 해당 제목으로 이동합니다.
 - 상단 **읽기 / 원본**으로 표시 방식을 바꿉니다. 오른쪽 **문서 개요**에서 제목으로 이동하고, 상단 별표로 즐겨찾기에 추가합니다.
+- **문서 개요**에서 제목을 우클릭해 **섹션 즐겨찾기에 추가**를 선택하면, 왼쪽 **즐겨찾기**에서 그 섹션을 바로 열 수 있습니다.
+- 두 문서를 함께 읽으려면 참조할 문서 탭을 우클릭해 **오른쪽에 고정**을 선택합니다. 왼쪽에서는 다른 탭으로 전환할 수 있습니다.
 
 ![읽기·원본 전환 버튼과 오른쪽 문서 개요](images/reader.png)
 
@@ -26,9 +28,7 @@
 
 ## 바뀐 부분 확인하기
 
-문서를 수정한 뒤 상단 **변경 사항**을 누릅니다. 오른쪽에서 바뀐 제목을 고르고 **이전 버전 / 현재 문서**를 비교합니다.
-
-![이전 버전과 현재 버전을 나란히 보여주는 변경 비교 화면](images/changes.png)
+Markdown 문서 상단에서 **변경 이력**을 열고 시간과 제목을 기준으로 변경을 선택합니다. 바뀐 섹션을 고르면 그 변경의 직전과 직후를 비교할 수 있습니다.
 
 ## HTML·PDF로 내보내기
 
@@ -54,14 +54,16 @@ Reopen this guide from **Quick start (Korean)** at the bottom of the sidebar. Th
 ### Get started from Home
 
 - Choose **Open File** or drag a file onto the Home screen. DocShelf opens `.md`, `.markdown`, and `.txt` files.
-- To browse documents by folder, choose **Add Workspace** and select a project folder.
+- To browse documents by folder, choose **Add Workspace**, select a project folder, confirm its display name, and click **Add**.
 
 ![Home screen with controls to open files, add a workspace, or drop a file](images/home.png)
 
 ### Find and read a document
 
-- Choose **Search** in the left sidebar to find workspace files by name. Select **Search document contents** to search the text inside files.
+- Choose **Search** in the left sidebar or press `Ctrl+K` to select a search scope. Choose **Section heading** to jump directly to a heading from the results.
 - Switch between **Read** and **Source** at the top. Select a heading in **Document Outline** on the right to jump to it, or click the star to add the document to your favorites.
+- Right-click a heading in **Document Outline** and choose **Add to favorite sections** to open it later from **Favorites** in the left sidebar.
+- To read two documents together, right-click the reference document's tab and choose **Pin to the Right**. You can switch tabs on the left.
 
 ![Read and Source controls and the Document Outline on the right](images/reader.png)
 
@@ -73,9 +75,7 @@ Click **Edit** at the top, update the Markdown source, and click **Save**. If an
 
 ### Review changes
 
-After a document changes, click **Changes** at the top. Select a changed section on the right to compare the **Previous version** and the **Current document**.
-
-![Previous and current versions in the side-by-side comparison view](images/changes.png)
+Open **Change History** at the top of a Markdown document and select a change by time and title. Choose a changed section to compare its text immediately before and after that change.
 
 ### Export to HTML or PDF
 

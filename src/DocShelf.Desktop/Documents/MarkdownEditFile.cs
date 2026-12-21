@@ -40,14 +40,15 @@ namespace DocShelf.Desktop
             return Decode(buffer.ToArray());
         }
 
-        public async Task<string?> TrySaveOriginal_async(string path, string root, string text)
+        public async Task<(string Hash, string Text)?> TrySaveOriginal_async(string path, string root, string text)
         {
             byte[] bytes = Encode(text);
             string hash = GetHash(bytes);
             try
             {
                 await Save_async(path, root, bytes, ORIGINAL_HASH);
-                return hash;
+                int preambleLength = ENCODING.Preamble.Length;
+                return (hash, ENCODING.GetString(bytes, preambleLength, bytes.Length - preambleLength));
             }
             catch (Exception exception) when (exception is MarkdownEditConflictException or FileNotFoundException or DirectoryNotFoundException)
             {

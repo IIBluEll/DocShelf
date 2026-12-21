@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:web="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.WebView" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="DocShelf.Desktop.MainWindow" Title="DocShelf" Width="1200" Height="760" MinWidth="740" MinHeight="440" WindowState="Maximized" WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="0" Icon="avares://DocShelf.Desktop/Assets/DocShelf.png" Background="{DynamicResource ReaderChrome}" Foreground="{DynamicResource ReaderText}" FontFamily="Segoe UI, Malgun Gothic, .AppleSystemUIFont, Apple SD Gothic Neo" FontSize="14" Loaded="OnWindowLoadedActioned">
+<Window xmlns="https://github.com/avaloniaui" xmlns:local="using:DocShelf.Desktop" xmlns:web="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.WebView" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="DocShelf.Desktop.MainWindow" Title="DocShelf" Width="1200" Height="760" MinWidth="740" MinHeight="440" WindowState="Maximized" WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="0" Icon="avares://DocShelf.Desktop/Assets/DocShelf.png" Background="{DynamicResource ReaderChrome}" Foreground="{DynamicResource ReaderText}" FontFamily="Segoe UI, Malgun Gothic, .AppleSystemUIFont, Apple SD Gothic Neo" FontSize="14" Loaded="OnWindowLoadedActioned">
     <Window.Resources>
         <DataTemplate x:Key="LibraryDocumentTemplate">
             <Button CommandParameter="{Binding}" Classes="ShellRowButton" Click="OnOpenLibraryDocumentActioned" ToolTip.Tip="{Binding Details}">
@@ -153,7 +153,12 @@
                             <Button DockPanel.Dock="Right" Content="{DynamicResource UiFind}" Margin="4,0,0,0" Padding="6,3" Click="OnWorkspaceSearchActioned" />
                             <TextBox x:Name="_workspaceSearchInput" Padding="6,4" AutomationProperties.Name="{DynamicResource UiWorkspaceQuery}" KeyDown="OnWorkspaceSearchKeyDownActioned" />
                         </DockPanel>
-                        <CheckBox x:Name="_searchDocumentContents" Content="{DynamicResource UiSearchDocumentContents}" Margin="3,6,0,3" />
+                        <ComboBox x:Name="_workspaceSearchScope" SelectedIndex="0" HorizontalAlignment="Stretch" Margin="0,6,0,3"
+                                  AutomationProperties.Name="{DynamicResource UiWorkspaceSearchScope}">
+                            <ComboBoxItem Tag="FILE_NAME" Content="{DynamicResource UiSearchFileNames}" />
+                            <ComboBoxItem Tag="HEADINGS" Content="{DynamicResource UiSearchHeadings}" />
+                            <ComboBoxItem Tag="CONTENTS" Content="{DynamicResource UiSearchDocumentContents}" />
+                        </ComboBox>
                         <TextBlock x:Name="_workspaceSearchStatusTxt" Foreground="{DynamicResource ReaderMuted}" Margin="3,2" TextWrapping="Wrap" />
                         <ScrollViewer MaxHeight="110" VerticalScrollBarVisibility="Auto">
                             <ItemsControl x:Name="_workspaceSearchResults">
@@ -174,6 +179,8 @@
                                                     <Run Text="{Binding MatchText, Mode=OneWay}" Foreground="{DynamicResource ReaderAccent}" FontWeight="SemiBold" />
                                                     <Run Text="{Binding AfterMatch, Mode=OneWay}" />
                                                 </TextBlock>
+                                                <TextBlock IsVisible="{Binding HasSectionPath}" Text="{Binding SectionPath}" FontSize="11"
+                                                           Foreground="{DynamicResource ReaderMuted}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -185,7 +192,7 @@
                 <ScrollViewer Classes="ReaderSidebarScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,0,12,8">
                     <StackPanel>
                         <Border Classes="ShellDivider" />
-                        <Expander Header="{DynamicResource UiFavorites}" Classes="ReaderExpander" Margin="7,0,0,0" Foreground="{DynamicResource ReaderMuted}">
+                        <Expander x:Name="_favoritesExpander" Header="{DynamicResource UiFavorites}" Classes="ReaderExpander" Margin="7,0,0,0" Foreground="{DynamicResource ReaderMuted}">
                             <StackPanel>
                                 <TextBlock x:Name="_favoriteDocumentsEmptyTxt" Margin="6,4" Classes="ShellEmptyText" />
                                 <ItemsControl x:Name="_favoriteDocumentsList">
@@ -194,6 +201,24 @@
                                             <DockPanel>
                                                 <Button DockPanel.Dock="Right" Content="×" Padding="6,1" AutomationProperties.Name="{DynamicResource UiRemoveFavorite}" CommandParameter="{Binding}" ToolTip.Tip="{DynamicResource UiRemoveFavorite}" Click="OnRemoveFavoriteDocumentMenuActioned" />
                                                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LibraryDocumentTemplate}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{DynamicResource UiSectionFavorites}" Margin="6,9,0,4" Classes="ShellSectionLabel" />
+                                <TextBlock x:Name="_sectionFavoritesEmptyTxt" Margin="6,2,0,4" Classes="ShellEmptyText" TextWrapping="Wrap" />
+                                <ItemsControl x:Name="_sectionFavoritesList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="×" Padding="6,1" AutomationProperties.Name="{DynamicResource UiRemoveSectionFavorite}"
+                                                        CommandParameter="{Binding}" ToolTip.Tip="{DynamicResource UiRemoveSectionFavorite}" Click="OnRemoveSectionFavoriteActioned" />
+                                                <Button CommandParameter="{Binding}" Click="OnOpenLibraryDocumentActioned" Classes="ShellRowButton" ToolTip.Tip="{Binding Details}">
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding FileName}" FontSize="11" Foreground="{DynamicResource ReaderMuted}" TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                </Button>
                                             </DockPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -255,6 +280,7 @@
                                     <ContextMenu>
                                         <MenuItem Header="{DynamicResource UiCloseTab}" Click="OnCloseDocumentTabActioned" CommandParameter="{Binding}" />
                                         <MenuItem Header="{DynamicResource UiCloseOtherTabs}" Click="OnCloseOtherDocumentTabsActioned" CommandParameter="{Binding}" />
+                                        <MenuItem Header="{DynamicResource UiPinDocumentRight}" Click="OnPinDocumentRightActioned" CommandParameter="{Binding}" />
                                         <MenuItem Header="{DynamicResource UiMoveTabLeft}" Click="OnMoveDocumentTabLeftActioned" CommandParameter="{Binding}" />
                                         <MenuItem Header="{DynamicResource UiMoveTabRight}" Click="OnMoveDocumentTabRightActioned" CommandParameter="{Binding}" />
                                     </ContextMenu>
@@ -398,29 +424,54 @@
                             </Grid>
                         </StackPanel>
                     </ScrollViewer>
-                    <web:NativeWebView x:Name="_documentWebView" Margin="0,0,0,6" IsVisible="false" />
+                    <Grid x:Name="_documentReaders" ColumnDefinitions="*,Auto,0">
+                        <web:NativeWebView x:Name="_documentWebView" Margin="0,0,0,6" IsVisible="false" />
+                        <GridSplitter x:Name="_pinnedReaderSplitter" Grid.Column="1" Width="6" HorizontalAlignment="Stretch"
+                                      ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Background="{DynamicResource ReaderBorder}" IsVisible="False" />
+                        <DockPanel x:Name="_pinnedReader" Grid.Column="2" Margin="0,0,0,6" IsVisible="False">
+                            <DockPanel DockPanel.Dock="Top" Background="{DynamicResource ReaderSidebar}" Margin="4,0,0,0">
+                                <Button DockPanel.Dock="Right" Content="{DynamicResource UiUnpinDocument}" Click="OnUnpinDocumentActioned"
+                                        Margin="4" Classes="ReaderOutlineButton" />
+                                <TextBlock x:Name="_pinnedDocumentNameTxt" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <Panel>
+                                <ContentControl x:Name="_pinnedPreviewArea" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                                <TextBlock x:Name="_pinnedReaderStatusTxt" Background="{DynamicResource ReaderSurface}" HorizontalAlignment="Stretch"
+                                           VerticalAlignment="Top" Padding="10" TextWrapping="Wrap" IsVisible="False" />
+                            </Panel>
+                        </DockPanel>
+                    </Grid>
                     <Grid x:Name="_documentReviewPanel" RowDefinitions="Auto,*,Auto" IsVisible="False">
-                        <TextBlock x:Name="_reviewTitleTxt" Margin="24,20,24,14" FontSize="25" FontWeight="SemiBold" TextWrapping="Wrap" />
-                        <Grid Grid.Row="1" ColumnDefinitions="*,12,*" Margin="18,0,18,16">
+                        <StackPanel Margin="24,16,24,12" Spacing="5">
+                            <TextBlock x:Name="_reviewParentTxt" Foreground="{DynamicResource ReaderMuted}" FontSize="12"
+                                       TextTrimming="CharacterEllipsis" IsVisible="False" />
+                            <TextBlock x:Name="_reviewTitleTxt" FontSize="25" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="False" />
+                        </StackPanel>
+                        <Grid x:Name="_reviewDiffPanel" Grid.Row="1"
+                              ColumnDefinitions="*,12,*" Margin="18,0,18,16" IsVisible="False">
                             <Border Background="{DynamicResource ReaderSidebar}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="1" CornerRadius="6">
                                 <DockPanel>
                                     <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,0,0,1" Padding="11,8">
                                         <TextBlock Text="{DynamicResource UiReviewPrevious}" Foreground="{DynamicResource ReaderMuted}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                     </Border>
-                                    <ScrollViewer x:Name="_reviewPreviousScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                                        <SelectableTextBlock x:Name="_reviewPreviousTxt" Margin="11,10" TextWrapping="Wrap"
-                                                             AutomationProperties.Name="{DynamicResource UiReviewPrevious}" />
+                                    <ScrollViewer x:Name="_reviewPreviousScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                                  HorizontalContentAlignment="Stretch">
+                                        <local:DocumentDiffTextBlock x:Name="_reviewPreviousTxt" Padding="28,10,11,10" TextWrapping="Wrap" Marker="−"
+                                                                     HighlightBrush="{DynamicResource ReaderChangeDeletedBackground}" MarkerBrush="{DynamicResource ReaderChangeDeletedText}"
+                                                                     AutomationProperties.Name="{DynamicResource UiReviewPrevious}" />
                                     </ScrollViewer>
                                 </DockPanel>
                             </Border>
                             <Border Grid.Column="2" Background="{DynamicResource ReaderSidebar}" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="1" CornerRadius="6">
                                 <DockPanel>
                                     <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource ReaderBorder}" BorderThickness="0,0,0,1" Padding="11,8">
-                                        <TextBlock Text="{DynamicResource UiReviewCurrent}" Foreground="{DynamicResource ReaderMuted}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{DynamicResource UiHistoryAfter}" Foreground="{DynamicResource ReaderMuted}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                     </Border>
-                                    <ScrollViewer x:Name="_reviewCurrentScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                                        <SelectableTextBlock x:Name="_reviewCurrentTxt" Margin="11,10" TextWrapping="Wrap"
-                                                             AutomationProperties.Name="{DynamicResource UiReviewCurrent}" />
+                                    <ScrollViewer x:Name="_reviewCurrentScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                                  HorizontalContentAlignment="Stretch">
+                                        <local:DocumentDiffTextBlock x:Name="_reviewCurrentTxt" Padding="28,10,11,10" TextWrapping="Wrap" Marker="+"
+                                                                     HighlightBrush="{DynamicResource ReaderChangeAddedBackground}" MarkerBrush="{DynamicResource ReaderChangeAddedText}"
+                                                                     AutomationProperties.Name="{DynamicResource UiHistoryAfter}" />
                                     </ScrollViewer>
                                 </DockPanel>
                             </Border>
@@ -468,6 +519,18 @@
                         <TreeView x:Name="_tocTree" Classes="ReaderTree" Background="Transparent" Foreground="{DynamicResource ReaderText}" BorderThickness="0" Margin="7,0,3,10" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource UiDocumentOutline}" KeyDown="OnTocKeyDownActioned" />
                     </DockPanel>
                     <DockPanel x:Name="_documentReviewIndex" IsVisible="False">
+                        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource UiDocumentHistory}" Margin="14,10,10,6" FontSize="17" FontWeight="SemiBold" />
+                        <ListBox x:Name="_historyVersionsList" DockPanel.Dock="Top" MaxHeight="190" Background="Transparent"
+                                 BorderThickness="0" Margin="7,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 AutomationProperties.Name="{DynamicResource UiDocumentHistory}" SelectionChanged="OnHistoryVersionChangedActioned" />
+                        <TextBlock x:Name="_historyStatusTxt" DockPanel.Dock="Top" Margin="14,4,10,6" TextWrapping="Wrap" IsVisible="False" />
+                        <Button x:Name="_historyClearBtn" DockPanel.Dock="Bottom" Margin="10" Content="{DynamicResource UiHistoryClear}"
+                                IsEnabled="False" Click="OnShowClearHistoryActioned" Classes="ReaderOutlineButton" />
+                        <StackPanel x:Name="_historyClearPanel" DockPanel.Dock="Bottom" Margin="10,0" Spacing="6" IsVisible="False">
+                            <TextBlock Text="{DynamicResource UiHistoryClearQuestion}" TextWrapping="Wrap" />
+                            <Button Content="{DynamicResource UiHistoryConfirmClear}" Click="OnClearHistoryActioned" Classes="ReaderOutlineButton" />
+                            <Button Content="{DynamicResource UiCancel}" Click="OnCancelClearHistoryActioned" Classes="ReaderOutlineButton" />
+                        </StackPanel>
                         <TextBlock x:Name="_reviewIndexTitleTxt" DockPanel.Dock="Top" Margin="14,12,10,8" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
                         <ListBox x:Name="_reviewSectionsList" Background="Transparent" BorderThickness="0" Padding="0" Margin="7,0,7,10"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnReviewSectionChangedActioned" />

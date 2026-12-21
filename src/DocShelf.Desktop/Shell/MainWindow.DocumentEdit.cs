@@ -55,6 +55,11 @@ namespace DocShelf.Desktop
                 if (savedHash is not null)
                 {
                     LOCAL_DOCUMENT_SAVES[path] = (root, savedHash);
+                    if (_pinnedDocumentTab == tab)
+                    {
+                        _pinnedDocumentDirty = true;
+                    }
+                    await CheckDocumentHistory_async(tab, recovered: false, savedText: editor.SavedText);
                 }
                 if ((savedHash is not null || editor.OriginalChanged) && _activeDocumentTab == tab && !IsSettingsOrSupportOpen)
                 {

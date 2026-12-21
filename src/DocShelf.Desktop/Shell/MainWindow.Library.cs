@@ -16,6 +16,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using DocShelf.Core;
 
 namespace DocShelf.Desktop
 {
@@ -25,22 +26,27 @@ namespace DocShelf.Desktop
 
         private readonly DocumentLibraryStore RECENT_STORE = new("recent.json");
         private readonly DocumentLibraryStore FAVORITES_STORE = new("favorites.json");
+        private readonly DocumentLibraryStore SECTION_FAVORITES_STORE = new("section-favorites.json", sectionFavorites: true);
         private readonly DocumentLibraryStore STANDALONE_STORE = new("standalone.json");
         private readonly ObservableCollection<DocumentLibraryEntry> RECENT_DOCUMENTS = new();
         private readonly ObservableCollection<DocumentLibraryEntry> FAVORITE_DOCUMENTS = new();
+        private readonly ObservableCollection<DocumentLibraryEntry> SECTION_FAVORITES = new();
         private readonly ObservableCollection<DocumentLibraryEntry> STANDALONE_DOCUMENTS = new();
         private bool _documentLibraryInitialized;
         private bool _recentDocumentsLoaded;
         private bool _favoriteDocumentsLoaded;
+        private bool _sectionFavoritesLoaded;
         private bool _standaloneDocumentsLoaded;
         private bool _recentDocumentsDirty;
         private bool _favoriteDocumentsDirty;
+        private bool _sectionFavoritesDirty;
         private bool _standaloneDocumentsDirty;
         private bool _recordRecentOnReady;
 
         private void InitializeDocumentLibrary()
         {
             _favoriteDocumentsList.ItemsSource = FAVORITE_DOCUMENTS;
+            _sectionFavoritesList.ItemsSource = SECTION_FAVORITES;
         }
 
         private async Task LoadDocumentLibrary_async()
@@ -49,8 +55,9 @@ namespace DocShelf.Desktop
             {
                 DocumentLibraryEntry[]? recent = LoadDocumentList(RECENT_STORE, out _);
                 DocumentLibraryEntry[]? favorites = LoadDocumentList(FAVORITES_STORE, out _);
+                DocumentLibraryEntry[]? loadedSections = LoadDocumentList(SECTION_FAVORITES_STORE, out _);
                 DocumentLibraryEntry[]? standalone = LoadDocumentList(STANDALONE_STORE, out bool standaloneExists);
-                return (Recent: recent, Favorites: favorites, Standalone: standalone, StandaloneExists: standaloneExists);
+                return (Recent: recent, Favorites: favorites, SectionFavorites: loadedSections, Standalone: standalone, StandaloneExists: standaloneExists);
             });
             if (_isClosed)
             {
@@ -60,6 +67,7 @@ namespace DocShelf.Desktop
             _documentLibraryInitialized = true;
             _recentDocumentsLoaded = lists.Recent is not null;
             _favoriteDocumentsLoaded = lists.Favorites is not null;
+            _sectionFavoritesLoaded = lists.SectionFavorites is not null;
             _standaloneDocumentsLoaded = lists.Standalone is not null;
             if (lists.Recent is not null)
             {
@@ -84,6 +92,15 @@ namespace DocShelf.Desktop
                     FAVORITE_DOCUMENTS.Add(current);
                     _favoriteDocumentsDirty |= current != entry;
                 }
+            }
+
+            if (lists.SectionFavorites is { } sectionFavorites)
+            {
+                foreach (DocumentLibraryEntry favorite in sectionFavorites.OrderByDescending(entry => entry.AddedAt))
+                {
+                    SECTION_FAVORITES.Add(favorite);
+                }
+                RefreshOutlineSectionFavorites();
             }
 
             if (lists.Standalone is { } savedStandalone)
@@ -226,6 +243,9 @@ namespace DocShelf.Desktop
             _favoriteDocumentsEmptyTxt.IsVisible = FAVORITE_DOCUMENTS.Count == 0;
             _favoriteDocumentsEmptyTxt.Text = !_documentLibraryInitialized ? AppText.Get("UiLoading")
                 : _favoriteDocumentsLoaded ? AppText.Get("UiNoFavorites") : AppText.Get("UiFavoritesLoadError");
+            _sectionFavoritesEmptyTxt.IsVisible = SECTION_FAVORITES.Count == 0;
+            _sectionFavoritesEmptyTxt.Text = !_documentLibraryInitialized ? AppText.Get("UiLoading")
+                : _sectionFavoritesLoaded ? AppText.Get("UiNoSectionFavorites") : AppText.Get("UiSectionFavoritesLoadError");
 
             bool isFavorite = FindLibraryEntry(FAVORITE_DOCUMENTS, CurrentDocumentPath) is not null;
             _toggleFavoriteBtn.IsEnabled = !IsSettingsOrSupportOpen && _favoriteDocumentsLoaded && _readyPage is not null;
@@ -245,6 +265,13 @@ namespace DocShelf.Desktop
             if (IsDocumentMissing(entry.Path))
             {
                 await ShowMissingDocument_async(entry.Path);
+                return;
+            }
+
+            if (entry.Section is { } section)
+            {
+                string sectionRoot = GetWorkspaceFor(entry.Path) ?? Path.GetDirectoryName(entry.Path)!;
+                await OpenDocument_async(entry.Path, sectionRoot, section: section);
                 return;
             }
 
@@ -318,6 +345,50 @@ namespace DocShelf.Desktop
             SaveDocumentLibrary();
         }
 
+        private DocumentLibraryEntry? FindSectionFavorite(string path, string anchor)
+        {
+            return SECTION_FAVORITES.FirstOrDefault(entry => string.Equals(entry.Path, path, StringComparison.OrdinalIgnoreCase) && entry.Section?.Anchor == anchor);
+        }
+
+        private void OnToggleSectionFavoriteActioned(object? sender, RoutedEventArgs eventArgs)
+        {
+            if (!_sectionFavoritesLoaded || IsSettingsOrSupportOpen || IsDocumentReviewOpen || _readyPage is not { } page
+                || IsQuickStartDocument(page.DocumentPath) || sender is not MenuItem { CommandParameter: TocItem heading }
+                || !OUTLINE_NODES.TryGetValue(heading.Anchor, out OutlineNode? node) || !ReferenceEquals(node.Heading, heading))
+            {
+                return;
+            }
+
+            if (FindSectionFavorite(page.DocumentPath, heading.Anchor) is { } favorite)
+            {
+                SECTION_FAVORITES.Remove(favorite);
+            }
+            else
+            {
+                var section = new SectionReference(heading.Anchor, heading.Title);
+                DateTimeOffset now = DateTimeOffset.UtcNow;
+                SECTION_FAVORITES.Insert(0, new DocumentLibraryEntry(page.DocumentPath, now, Position: null, AddedAt: now, Section: section));
+                _favoritesExpander.IsExpanded = true;
+            }
+            UpdateSectionFavorites();
+        }
+
+        private void OnRemoveSectionFavoriteActioned(object? sender, RoutedEventArgs eventArgs)
+        {
+            if (_sectionFavoritesLoaded && sender is Button { CommandParameter: DocumentLibraryEntry favorite } && SECTION_FAVORITES.Remove(favorite))
+            {
+                UpdateSectionFavorites();
+            }
+        }
+
+        private void UpdateSectionFavorites()
+        {
+            _sectionFavoritesDirty = true;
+            RefreshOutlineSectionFavorites();
+            UpdateDocumentLibraryControls();
+            SaveDocumentLibrary();
+        }
+
         private void SaveDocumentLibrary()
         {
             if (_recentDocumentsLoaded && _recentDocumentsDirty)
@@ -328,6 +399,11 @@ namespace DocShelf.Desktop
             if (_favoriteDocumentsLoaded && _favoriteDocumentsDirty)
             {
                 _favoriteDocumentsDirty = !TrySaveDocumentList(FAVORITES_STORE, FAVORITE_DOCUMENTS, AppText.Get("UiFavorites"));
+            }
+
+            if (_sectionFavoritesLoaded && _sectionFavoritesDirty)
+            {
+                _sectionFavoritesDirty = !TrySaveDocumentList(SECTION_FAVORITES_STORE, SECTION_FAVORITES, AppText.Get("UiSectionFavorites"));
             }
 
             if (_standaloneDocumentsLoaded && _standaloneDocumentsDirty)

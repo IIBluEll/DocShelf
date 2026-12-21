@@ -129,6 +129,7 @@ namespace DocShelf.Desktop
                 {
                     _ = ApplyPreviewAppearance_async(page);
                 }
+                _ = ApplyPinnedPreviewAppearance_async();
             }
         }
 
@@ -210,6 +211,7 @@ namespace DocShelf.Desktop
             if (updatePreview && _readyPage is { } page)
             {
                 await ApplyPreviewAppearance_async(page);
+                await ApplyPinnedPreviewAppearance_async();
             }
         }
 
@@ -239,7 +241,7 @@ namespace DocShelf.Desktop
 
         private async void OnCopyCodeActioned(PreviewPage page, string code)
         {
-            if (_isClosed || page != _readyPage)
+            if (_isClosed || (page != _readyPage && page != _pinnedPreviewPage))
             {
                 return;
             }

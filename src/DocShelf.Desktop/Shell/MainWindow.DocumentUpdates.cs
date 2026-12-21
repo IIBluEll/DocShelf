@@ -118,6 +118,8 @@ namespace DocShelf.Desktop
                 if (known && eventArgs.ChangeType != WatcherChangeTypes.Deleted)
                 {
                     PENDING_DOCUMENT_UPDATES[path] = ++_documentUpdateSequence;
+                    DocumentTab? tab = FindDocumentTab(path);
+                    _ = QueueDocumentHistory_async(path, tab is null ? GetWorkspaceFor(path) ?? watcher.Path : GetPreviewRoot(tab));
                     if (string.Equals(path, CurrentDocumentPath, StringComparison.OrdinalIgnoreCase) && !IsSettingsOrSupportOpen)
                     {
                         // Ensure the visible reload includes the revision recorded by this watcher.
@@ -262,6 +264,10 @@ namespace DocShelf.Desktop
 
                 UNREAD_DOCUMENT_UPDATES[path] = revision;
                 changed.Add(path);
+                if (_pinnedDocumentTab?.Path == path)
+                {
+                    _ = LoadPinnedDocument_async();
+                }
                 UpdateWorkspaceDocumentBadge(path);
                 if (GetWorkspaceFor(path) is null && FindLibraryEntry(STANDALONE_DOCUMENTS, path) is { } entry)
                 {

@@ -11,27 +11,27 @@ Codex나 에디터에서 계속 수정하는 문서를 옆에 열어 두고 검�
 ### 파일과 프로젝트 폴더 열기
 
 - 문서 하나를 보려면 **파일 열기**를 누르거나 파일을 홈 화면에 끌어 놓습니다. `.md`, `.markdown`, `.txt`를 열 수 있습니다.
-- 관련 문서를 함께 보려면 **워크스페이스 추가**를 누르고 프로젝트 폴더를 선택합니다. 등록한 폴더를 왼쪽 트리에서 펼쳐 문서를 엽니다.
+- 관련 문서를 함께 보려면 **워크스페이스 추가**에서 프로젝트 폴더를 선택하고 표시 이름을 확인한 뒤 **추가**를 누릅니다. 등록한 폴더를 왼쪽 트리에서 펼쳐 문서를 엽니다.
 
 ![파일 열기, 워크스페이스 추가, 파일 끌어 놓기 버튼이 있는 홈](src/DocShelf.Desktop/Guide/images/home.png)
 
 ### 문서 찾기와 읽기
 
-- 왼쪽 **검색**을 열고 검색어를 입력한 뒤 `Enter`를 눌러 파일 이름을 찾습니다. 본문을 검색하려면 **문서 내용에서 찾기**를 체크합니다.
+- 왼쪽 **검색** 또는 `Ctrl+K`에서 **파일 이름**, **섹션 제목**, **문서 본문** 중 검색 범위를 고릅니다. 섹션 제목 검색 결과를 선택하면 해당 위치로 이동합니다.
 - **읽기**에서는 Markdown의 표, 코드 블록, Mermaid 다이어그램을 볼 수 있고, **원본**에서는 Markdown 문법이 포함된 텍스트를 확인할 수 있습니다.
 - 오른쪽 **문서 개요**에서 제목을 눌러 해당 위치로 이동합니다. 열어 둔 문서는 상단 탭에서 전환하고, 자주 보는 문서는 별표를 눌러 즐겨찾기에 추가합니다.
+- 자주 보는 섹션은 오른쪽 **문서 개요**에서 제목을 우클릭해 **섹션 즐겨찾기에 추가**를 선택합니다. 왼쪽 **즐겨찾기**에서 해당 섹션을 다시 열 수 있습니다.
+- 두 문서를 함께 읽으려면 참조 문서의 탭을 우클릭해 **오른쪽에 고정**을 선택합니다.
 
 ![읽기·원본 전환과 오른쪽 문서 개요](src/DocShelf.Desktop/Guide/images/reader.png)
 
-### 자동 갱신과 변경 비교
+### 자동 갱신과 변경 이력
 
 **파일 변경 시 자동 갱신**이 켜져 있으면 Codex나 다른 에디터에서 파일을 저장했을 때 읽던 위치를 유지하며 화면이 갱신됩니다.
 
-1. 문서 상단의 **변경 사항**을 누릅니다.
-2. 오른쪽 목록에서 바뀐 제목을 선택해 **이전 버전**과 **현재 문서**를 나란히 확인합니다.
+1. Markdown 문서 상단의 **변경 이력**을 누릅니다.
+2. 오른쪽 목록에서 기록과 바뀐 제목을 선택해 해당 변경의 직전과 직후를 나란히 확인합니다.
 3. **문서로 돌아가기**를 눌러 읽기를 이어갑니다.
-
-![문서의 이전 버전과 현재 내용을 나란히 보여주는 변경 비교 화면](src/DocShelf.Desktop/Guide/images/changes.png)
 
 ### Markdown 편집하기
 
@@ -85,27 +85,27 @@ The screenshots show the Korean interface. The instructions use the English labe
 #### Open files and project folders
 
 - To open a single document, choose **Open File** or drag the file onto the Home screen. DocShelf supports `.md`, `.markdown`, and `.txt`.
-- To browse related documents together, choose **Add Workspace** and select a project folder. Expand the folder in the left sidebar to open its documents.
+- To browse related documents together, choose **Add Workspace**, select a project folder, confirm its display name, and click **Add**. Expand the folder in the left sidebar to open its documents.
 
 ![Home screen with controls to open files, add a workspace, or drop a file](src/DocShelf.Desktop/Guide/images/home.png)
 
 #### Find and read documents
 
-- Open **Search** in the left sidebar, enter a query, and press `Enter` to find files by name. Select **Search document contents** to search the text inside files.
+- Open **Search** in the left sidebar or press `Ctrl+K` and choose **File name**, **Section heading**, or **Document contents**. Selecting a section heading result goes directly to that section.
 - Use **Read** to view Markdown tables, code blocks, and Mermaid diagrams. Use **Source** to see the original Markdown syntax.
 - Select a heading in **Document Outline** on the right to jump to it. Switch between open documents using the tabs at the top, or click the star to add a document to your favorites.
+- To save a specific section, right-click a heading in **Document Outline** and choose **Add to favorite sections**. Open it again from **Favorites** in the left sidebar.
+- To read two documents together, right-click the reference document's tab and choose **Pin to the Right**.
 
 ![Read and Source controls and the Document Outline on the right](src/DocShelf.Desktop/Guide/images/reader.png)
 
-#### Refresh and compare changes
+#### Refresh and view change history
 
 With **Refresh when files change** enabled, DocShelf reloads a document when Codex or another editor saves it and keeps your reading position.
 
-1. Click **Changes** at the top of the document.
-2. Select a changed section on the right to compare the **Previous version** and the **Current document** side by side.
+1. Click **Change History** at the top of a Markdown document.
+2. Select a change and a section on the right to compare its text immediately before and after that change.
 3. Click **Back to document** to resume reading.
-
-![Previous and current versions in the side-by-side comparison view](src/DocShelf.Desktop/Guide/images/changes.png)
 
 #### Edit Markdown
 

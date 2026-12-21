@@ -14,12 +14,20 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using DocShelf.Core;
 
 namespace DocShelf.Desktop
 {
     public partial class MainWindow
     {
         private const int WORKSPACE_SEARCH_LIMIT = 100;
+
+        private enum WORKSPACE_SEARCH_SCOPE
+        {
+            FILE_NAME,
+            HEADINGS,
+            CONTENTS
+        }
 
         private CancellationTokenSource? _workspaceSearchCancellation;
         private readonly WorkspaceStore WORKSPACE_STORE = new(Path.Combine(
@@ -47,7 +55,8 @@ namespace DocShelf.Desktop
 
         private sealed record WorkspaceTextMatch(int Line, int Column, string LineText, string Query);
 
-        private sealed record WorkspaceSearchResult(string Path, string Name, int NameMatchIndex, int NameMatchLength, WorkspaceTextMatch? TextMatch)
+        private sealed record WorkspaceSearchResult(string Path, string Name, int NameMatchIndex, int NameMatchLength, WorkspaceTextMatch? TextMatch,
+            SectionReference? Section = null, string? SectionPath = null)
         {
             public string Prefix => NameMatchLength == 0 ? Name : Name.Substring(0, NameMatchIndex);
             public string Match => NameMatchLength == 0 ? string.Empty : Name.Substring(NameMatchIndex, NameMatchLength);
@@ -55,7 +64,8 @@ namespace DocShelf.Desktop
             public bool HasTextMatch => TextMatch is not null;
             public string? Location => TextMatch is { } hit ? AppText.Format("UiWorkspaceSearchLine", hit.Line) : null;
             public string? MatchText => TextMatch is { } hit ? hit.LineText.Substring(hit.Column, hit.Query.Length) : null;
-            public string Details => TextMatch is { } hit ? $"{Path}\n{Location} · {hit.LineText}" : Path;
+            public bool HasSectionPath => SectionPath is not null;
+            public string Details => TextMatch is { } hit ? $"{Path}\n{Location} · {hit.LineText}" : Section is { } section ? $"{Path}\n{section.Title}" : Path;
             public string? BeforeMatch => TextMatch is { } hit
                 ? (hit.Column > 20 ? "…" : string.Empty) + hit.LineText.Substring(Math.Max(0, hit.Column - 20), Math.Min(hit.Column, 20)) : null;
             public string? AfterMatch => TextMatch is { } hit
@@ -67,8 +77,22 @@ namespace DocShelf.Desktop
         {
             if ( sender is Button { DataContext: WorkspaceSearchResult result } && GetWorkspaceFor(result.Path) is { } root )
             {
-                await OpenDocument_async(result.Path, root, workspaceMatch: result.TextMatch);
+                await OpenDocument_async(result.Path, root, workspaceMatch: result.TextMatch, section: result.Section);
             }
+        }
+
+        private async void OnWorkspaceSearchScopeChangedActioned(object? sender, SelectionChangedEventArgs eventArgs)
+        {
+            if (!_isClosed && !string.IsNullOrWhiteSpace(_workspaceSearchInput.Text))
+            {
+                await SearchWorkspaceFiles_async();
+            }
+        }
+
+        private WORKSPACE_SEARCH_SCOPE GetWorkspaceSearchScope()
+        {
+            return _workspaceSearchScope.SelectedItem is ComboBoxItem { Tag: string scope } && Enum.TryParse(scope, out WORKSPACE_SEARCH_SCOPE parsed)
+                ? parsed : WORKSPACE_SEARCH_SCOPE.FILE_NAME;
         }
 
         private async Task SearchWorkspaceFiles_async()
@@ -78,7 +102,7 @@ namespace DocShelf.Desktop
             _workspaceSearchResults.ItemsSource = null;
 
             string query = _workspaceSearchInput.Text?.Trim() ?? string.Empty;
-            bool searchContents = _searchDocumentContents.IsChecked == true;
+            WORKSPACE_SEARCH_SCOPE scope = GetWorkspaceSearchScope();
             if ( query.Length == 0 || _workspaces.Count == 0 )
             {
                 _workspaceSearchStatusTxt.Text = _workspaces.Count == 0
@@ -87,7 +111,7 @@ namespace DocShelf.Desktop
                 return;
             }
 
-            string[] roots = _workspaces.Select(workspace => workspace.Path).ToArray();
+            IReadOnlyList<RegisteredWorkspace> workspaces = _workspaces;
             IReadOnlySet<string> exclusions = _workspaceExclusions;
             using var search = new CancellationTokenSource();
             _workspaceSearchCancellation = search;
@@ -95,7 +119,7 @@ namespace DocShelf.Desktop
 
             try
             {
-                var result = await Task.Run(() => FindWorkspaceFiles(roots, query, searchContents, exclusions, search.Token), search.Token);
+                var result = await Task.Run(() => FindWorkspaceFiles_async(workspaces, query, scope, exclusions, search.Token), search.Token);
                 if ( _isClosed || search.IsCancellationRequested )
                 {
                     return;
@@ -103,12 +127,7 @@ namespace DocShelf.Desktop
 
                 _workspaceSearchResults.ItemsSource = result.Matches.Take(WORKSPACE_SEARCH_LIMIT).ToArray();
 
-                string status = result.Matches.Count switch
-                {
-                    0 => AppText.Get("UiNoMatchingFiles"),
-                    > WORKSPACE_SEARCH_LIMIT => AppText.Format("UiSearchLimit", WORKSPACE_SEARCH_LIMIT),
-                    _ => AppText.Format("UiSearchResultCount", result.Matches.Count)
-                };
+                string status = FormatWorkspaceSearchStatus(result.Matches.Count, scope);
 
                 _workspaceSearchStatusTxt.Text = result.SkippedItem
                     ? AppText.Format("UiSearchSkipped", status)
@@ -126,17 +145,28 @@ namespace DocShelf.Desktop
             }
         }
 
-        private static (List<WorkspaceSearchResult> Matches, bool SkippedItem) FindWorkspaceFiles(
-            IReadOnlyList<string> roots, string query, bool searchContents, IReadOnlySet<string> exclusions, CancellationToken cancellationToken)
+        private static string FormatWorkspaceSearchStatus(int count, WORKSPACE_SEARCH_SCOPE scope)
+        {
+            bool headings = scope == WORKSPACE_SEARCH_SCOPE.HEADINGS;
+            return count switch
+            {
+                0 => AppText.Get(headings ? "UiNoMatchingHeadings" : "UiNoMatchingFiles"),
+                > WORKSPACE_SEARCH_LIMIT => AppText.Format(headings ? "UiHeadingSearchLimit" : "UiSearchLimit", WORKSPACE_SEARCH_LIMIT),
+                _ => AppText.Format(headings ? "UiHeadingSearchResultCount" : "UiSearchResultCount", count)
+            };
+        }
+
+        private static async Task<(List<WorkspaceSearchResult> Matches, bool SkippedItem)> FindWorkspaceFiles_async(
+            IReadOnlyList<RegisteredWorkspace> workspaces, string query, WORKSPACE_SEARCH_SCOPE scope, IReadOnlySet<string> exclusions, CancellationToken cancellationToken)
         {
             var matches = new List<WorkspaceSearchResult>();
             var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var pending = new Stack<(string Folder, string Root)>();
+            var pending = new Stack<(string Folder, RegisteredWorkspace Workspace)>();
             bool skippedItem = false;
 
-            foreach ( string root in roots.Reverse() )
+            foreach (RegisteredWorkspace workspace in workspaces.Reverse())
             {
-                pending.Push((root, root));
+                pending.Push((workspace.Path, workspace));
             }
 
             while ( pending.TryPop(out var directory) )
@@ -150,7 +180,7 @@ namespace DocShelf.Desktop
                 IReadOnlyList<WorkspaceEntry> children;
                 try
                 {
-                    children = WorkspaceStore.ListChildren(directory.Folder, directory.Root, exclusions);
+                    children = WorkspaceStore.ListChildren(directory.Folder, directory.Workspace.Path, exclusions);
                 }
                 catch ( Exception exception ) when ( exception is IOException or UnauthorizedAccessException )
                 {
@@ -163,29 +193,53 @@ namespace DocShelf.Desktop
                     cancellationToken.ThrowIfCancellationRequested();
                     if ( child.IsDirectory )
                     {
-                        pending.Push((child.Path, directory.Root));
+                        pending.Push((child.Path, directory.Workspace));
                         continue;
                     }
 
-                    int nameMatchIndex = searchContents ? -1 : child.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase);
-                    WorkspaceTextMatch? textMatch;
                     try
                     {
-                        textMatch = searchContents ? FindWorkspaceText(child.Path, directory.Root, query, cancellationToken) : null;
+                        if (scope == WORKSPACE_SEARCH_SCOPE.HEADINGS)
+                        {
+                            if (LocalDocumentPaths.IsPlainText(child.Path))
+                            {
+                                continue;
+                            }
+                            var (markdown, _) = await ReadDocumentText_async(child.Path, directory.Workspace.Path, cancellationToken);
+                            cancellationToken.ThrowIfCancellationRequested();
+                            string relativePath = $"{directory.Workspace.DisplayName} / {Path.GetRelativePath(directory.Workspace.Path, child.Path)}";
+                            foreach (TocItem heading in MarkdownRenderer.ParseHeadings(markdown))
+                            {
+                                cancellationToken.ThrowIfCancellationRequested();
+                                int index = heading.Title.IndexOf(query, StringComparison.OrdinalIgnoreCase);
+                                if (index >= 0)
+                                {
+                                    var section = new SectionReference(heading.Anchor, heading.Title);
+                                    matches.Add(new WorkspaceSearchResult(child.Path, heading.Title, index, query.Length, null, section, relativePath));
+                                    if (matches.Count > WORKSPACE_SEARCH_LIMIT)
+                                    {
+                                        return (matches, skippedItem);
+                                    }
+                                }
+                            }
+                            continue;
+                        }
+
+                        int nameMatchIndex = scope == WORKSPACE_SEARCH_SCOPE.FILE_NAME ? child.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) : -1;
+                        WorkspaceTextMatch? textMatch = scope == WORKSPACE_SEARCH_SCOPE.CONTENTS
+                            ? FindWorkspaceText(child.Path, directory.Workspace.Path, query, cancellationToken) : null;
+                        if (nameMatchIndex >= 0 || textMatch is not null)
+                        {
+                            matches.Add(new WorkspaceSearchResult(child.Path, child.Name, nameMatchIndex, nameMatchIndex >= 0 ? query.Length : 0, textMatch));
+                            if (matches.Count > WORKSPACE_SEARCH_LIMIT)
+                            {
+                                return (matches, skippedItem);
+                            }
+                        }
                     }
                     catch ( Exception exception ) when ( exception is IOException or UnauthorizedAccessException )
                     {
                         skippedItem = true;
-                        continue;
-                    }
-
-                    if (nameMatchIndex >= 0 || textMatch is not null)
-                    {
-                        matches.Add(new WorkspaceSearchResult(child.Path, child.Name, nameMatchIndex, nameMatchIndex >= 0 ? query.Length : 0, textMatch));
-                        if ( matches.Count > WORKSPACE_SEARCH_LIMIT )
-                        {
-                            return (matches, skippedItem);
-                        }
                     }
                 }
             }
@@ -342,11 +396,11 @@ namespace DocShelf.Desktop
             }
         }
 
-        private Task AddWorkspaceFolder_async(string path)
+        private async Task AddWorkspaceFolder_async(string path, bool chooseName = true)
         {
             if (_isClosed || _workspaceBusy)
             {
-                return Task.CompletedTask;
+                return;
             }
 
             string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
@@ -357,10 +411,21 @@ namespace DocShelf.Desktop
                     existingItem.IsExpanded = true;
                     _workspaceTree.SelectedItem = existingItem;
                 }
-                return Task.CompletedTask;
+                return;
             }
 
-            return SaveWorkspaces_async(_workspaces.Append(new RegisteredWorkspace(root)).ToArray(), root);
+            var workspace = new RegisteredWorkspace(root);
+            if (chooseName)
+            {
+                var dialog = new WorkspaceNameWindow(workspace, adding: true);
+                if (!await dialog.ShowDialog<bool>(this) || _isClosed || _workspaceBusy || FindRegisteredWorkspace(root) is not null)
+                {
+                    return;
+                }
+                workspace = workspace with { CustomName = dialog.CustomName };
+            }
+
+            await SaveWorkspaces_async(_workspaces.Append(workspace).ToArray(), root);
         }
 
 

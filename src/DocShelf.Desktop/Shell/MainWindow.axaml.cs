@@ -27,6 +27,7 @@ namespace DocShelf.Desktop
         private CancellationTokenSource? _loadCancellation;
         private string? _pendingFindTerm;
         private WorkspaceTextMatch? _pendingWorkspaceMatch;
+        private SectionReference? _pendingSection;
         private PreviewPage? _displayedPage;
         private PreviewPage? _readyPage;
         private WindowState _lastVisibleWindowState = WindowState.Maximized;
@@ -63,6 +64,7 @@ namespace DocShelf.Desktop
             InitializeDocumentLibrary();
             AddHandler(KeyDownEvent, OnWindowKeyDownActioned, RoutingStrategies.Tunnel);
             _tocTree.AddHandler(PointerReleasedEvent, OnTocMouseUpActioned, RoutingStrategies.Tunnel);
+            _workspaceSearchScope.SelectionChanged += OnWorkspaceSearchScopeChangedActioned;
             RegisterDropTarget(_workspaceSidebar, OnDocumentDragOverActioned, OnDocumentDropActioned);
             RegisterDropTarget(_readerLayout, OnDocumentDragOverActioned, OnDocumentDropActioned);
             RegisterDropTarget(_homeDropBtn, OnHomeDragOverActioned, OnHomeDropActioned);
@@ -238,7 +240,7 @@ namespace DocShelf.Desktop
                 if (!_workspaceBusy)
                 {
                     eventArgs.DragEffects = DragDropEffects.Copy;
-                    await AddWorkspaceFolder_async(path);
+                    await AddWorkspaceFolder_async(path, chooseName: false);
                 }
             }
             else if (LocalDocumentPaths.IsSupportedDocument(path))
@@ -294,6 +296,14 @@ namespace DocShelf.Desktop
             {
                 if (!_isClosed && ReferenceEquals(sender, _watcher))
                 {
+                    if (_activeDocumentTab is { } tab && eventArgs.ChangeType != WatcherChangeTypes.Deleted)
+                    {
+                        if (_pinnedDocumentTab == tab)
+                        {
+                            _pinnedDocumentDirty = true;
+                        }
+                        _ = QueueDocumentHistory_async(tab.Path, GetPreviewRoot(tab));
+                    }
                     ScheduleRefresh();
                 }
             });
@@ -335,10 +345,10 @@ namespace DocShelf.Desktop
                 await ShowMissingDocument_async(path);
                 return;
             }
-            await RefreshDocument_async();
+            await RefreshDocument_async(checkHistory: true);
         }
 
-        private Task RefreshDocument_async()
+        private Task RefreshDocument_async(bool checkHistory = false)
         {
             RELOAD_TIMER.Stop();
             if (IsDocumentReviewOpen)
@@ -349,6 +359,11 @@ namespace DocShelf.Desktop
             if (_watcher is null && CurrentDocumentPath is { } path)
             {
                 StartWatching(path);
+            }
+            if (checkHistory && _activeDocumentTab is { } tab)
+            {
+                _ = CheckDocumentHistory_async(tab, recovered: true);
+                _ = LoadPinnedDocument_async();
             }
 
             return LoadDocument_async(restorePosition: true);
@@ -420,13 +435,28 @@ namespace DocShelf.Desktop
                 RecordDocumentOpened(tab);
             }
             UpdateDocumentLibraryControls();
-            _ = ReadDocumentReview_async(page);
+            UpdateDocumentReviewControls();
+            if (string.Equals(_requestedReviewPath, page.DocumentPath, StringComparison.OrdinalIgnoreCase))
+            {
+                _requestedReviewPath = null;
+                if (SupportsDocumentHistory(page.DocumentPath) && !IsSettingsOrSupportOpen)
+                {
+                    _ = ShowDocumentHistory_async(page.DocumentPath);
+                    return;
+                }
+            }
 
             string? findTerm = _pendingFindTerm;
             _pendingFindTerm = null;
             WorkspaceTextMatch? workspaceMatch = _pendingWorkspaceMatch;
             _pendingWorkspaceMatch = null;
-            if (workspaceMatch is { } match && page.Mode == READING_MODE.SOURCE)
+            SectionReference? section = _pendingSection;
+            _pendingSection = null;
+            if (section is not null)
+            {
+                await JumpToSection_async(page, section);
+            }
+            else if (workspaceMatch is { } match && page.Mode == READING_MODE.SOURCE)
             {
                 try
                 {
@@ -462,6 +492,11 @@ namespace DocShelf.Desktop
                 return;
             }
 
+            await OpenPreviewLink_async(page, link, tab, PREVIEW);
+        }
+
+        private async Task OpenPreviewLink_async(PreviewPage page, PreviewLink link, DocumentTab tab, PreviewHost preview)
+        {
             if (link.IsExternal)
             {
                 try
@@ -478,7 +513,17 @@ namespace DocShelf.Desktop
 
             if (string.Equals(link.Target, page.DocumentPath, StringComparison.OrdinalIgnoreCase))
             {
-                await JumpToHeading_async(link.Anchor ?? string.Empty);
+                try
+                {
+                    await preview.JumpToHeading_async(link.Anchor ?? string.Empty);
+                }
+                catch (Exception exception) when (exception is InvalidOperationException or COMException)
+                {
+                    if (!_isClosed)
+                    {
+                        SetDocumentStatus(AppText.Get("UiJumpToHeadingError"));
+                    }
+                }
                 return;
             }
 
@@ -545,6 +590,7 @@ namespace DocShelf.Desktop
             RememberDocumentReadingPosition(_activeDocumentTab);
             SaveDocumentLibrary();
             SaveDocumentSession();
+            UnpinDocument();
             PREVIEW.Dispose();
             base.OnClosed(eventArgs);
         }

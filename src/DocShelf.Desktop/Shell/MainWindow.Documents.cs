@@ -26,13 +26,14 @@ namespace DocShelf.Desktop
         private readonly List<(DocumentTab Tab, int Index)> CLOSED_DOCUMENT_TABS = new();
         private readonly DocumentSessionStore SESSION_STORE = new();
         private DocumentTab? _activeDocumentTab;
+        private DocumentTab? _previousDocumentTab;
         private bool _syncingDocumentControls;
         private bool _sessionLoaded;
 
         private string? CurrentDocumentPath => _activeDocumentTab?.Path;
 
         private Task OpenDocument_async(string path, string? readBoundary = null, string? anchor = null,
-            ReadingPosition? savedPosition = null, READING_MODE mode = READING_MODE.READING, WorkspaceTextMatch? workspaceMatch = null)
+            ReadingPosition? savedPosition = null, READING_MODE mode = READING_MODE.READING, WorkspaceTextMatch? workspaceMatch = null, SectionReference? section = null)
         {
             if (_isClosed)
             {
@@ -66,7 +67,7 @@ namespace DocShelf.Desktop
                 tab.Position = tab.Position with { Anchor = anchor, JumpToAnchor = true };
             }
 
-            return ActivateDocumentTab_async(tab, workspaceMatch);
+            return ActivateDocumentTab_async(tab, workspaceMatch, section);
         }
 
         private DocumentTab? FindDocumentTab(string? path)
@@ -80,7 +81,7 @@ namespace DocShelf.Desktop
             return tab.ReadBoundary is { } boundary && LocalDocumentPaths.IsWithin(root, boundary) ? boundary : root;
         }
 
-        private Task ActivateDocumentTab_async(DocumentTab tab, WorkspaceTextMatch? workspaceMatch = null)
+        private Task ActivateDocumentTab_async(DocumentTab tab, WorkspaceTextMatch? workspaceMatch = null, SectionReference? section = null)
         {
             if (IsDocumentMissing(tab.Path))
             {
@@ -90,9 +91,14 @@ namespace DocShelf.Desktop
             DismissSettingsOrSupport();
             RELOAD_TIMER.Stop();
             ResetDocumentReview(tab.Path);
+            if (section is not null)
+            {
+                _requestedReviewPath = null;
+            }
             bool switchingTabs = _activeDocumentTab is not null && _activeDocumentTab != tab;
             if (switchingTabs)
             {
+                _previousDocumentTab = _activeDocumentTab;
                 RememberDocumentReadingPosition(_activeDocumentTab);
                 PREVIEW.Clear();
             }
@@ -105,6 +111,7 @@ namespace DocShelf.Desktop
             _recordRecentOnReady = true;
             _pendingFindTerm = null;
             _pendingWorkspaceMatch = workspaceMatch;
+            _pendingSection = section;
             _displayedPage = null;
             _readyPage = null;
             _findDocumentBtn.IsEnabled = false;
@@ -112,6 +119,7 @@ namespace DocShelf.Desktop
             UpdateDocumentControls();
             UpdateDocumentLibraryControls();
             StartWatching(tab.Path);
+            _ = CheckDocumentHistory_async(tab, recovered: true);
             return LoadDocument_async(restorePosition: false);
         }
 
@@ -366,6 +374,7 @@ namespace DocShelf.Desktop
             _recordRecentOnReady = false;
             _pendingFindTerm = null;
             _pendingWorkspaceMatch = null;
+            _pendingSection = null;
             _displayedPage = null;
             _readyPage = null;
             ResetDocumentReview(null);

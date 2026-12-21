@@ -19,6 +19,7 @@ namespace DocShelf.Desktop
         private bool _canSaveCopy;
 
         internal bool OriginalChanged { get; private set; }
+        internal string? SavedText { get; private set; }
         private string Draft => _markdownInput.Text ?? string.Empty;
         private bool HasEdits => FILE is not null && Draft != FILE.Text;
 
@@ -116,8 +117,13 @@ namespace DocShelf.Desktop
             string? savedHash = null;
             try
             {
-                savedHash = await FILE.TrySaveOriginal_async(DOCUMENT_PATH, DOCUMENT_ROOT, Draft);
-                if (savedHash is null)
+                var saved = await FILE.TrySaveOriginal_async(DOCUMENT_PATH, DOCUMENT_ROOT, Draft);
+                if (saved is { } result)
+                {
+                    savedHash = result.Hash;
+                    SavedText = result.Text;
+                }
+                else
                 {
                     OriginalChanged = true;
                     ShowEditError(AppText.Get("UiEditConflict"));

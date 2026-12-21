@@ -63,6 +63,12 @@ namespace DocShelf.Desktop
             Set("ReaderPrimaryHover", Blend(colors.Light, 0x000000, 13));
             Set("ReaderError", dark ? 0xFFB7AD : 0x9B3328);
             Set("ReaderSuccess", dark ? 0x56C985 : 0x11824A);
+            Set("ReaderChangeAddedText", dark ? 0x7DDFA5 : 0x116329);
+            Set("ReaderChangeAddedBackground", dark ? 0x18372A : 0xDDF4E5);
+            Set("ReaderChangeDeletedText", dark ? 0xFFAAA6 : 0xA4262C);
+            Set("ReaderChangeDeletedBackground", dark ? 0x42282D : 0xFCE4E4);
+            Set("ReaderChangeModifiedText", dark ? 0xA7CBFF : 0x194F9A);
+            Set("ReaderChangeModifiedBackground", dark ? 0x213759 : 0xE0EDFD);
         }
 
         private static int Blend(int background, int foreground, int percentage)

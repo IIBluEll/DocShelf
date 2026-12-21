@@ -34,6 +34,7 @@ namespace DocShelf.Desktop
             string[] missing = DOCUMENT_TABS.Select(tab => tab.Path)
                 .Concat(STANDALONE_DOCUMENTS.Select(entry => entry.Path))
                 .Concat(FAVORITE_DOCUMENTS.Select(entry => entry.Path))
+                .Concat(SECTION_FAVORITES.Select(entry => entry.Path))
                 .Concat(RECENT_DOCUMENTS.Select(entry => entry.Path))
                 .Concat(results.Select(result => result.Path))
                 .Concat(requestedPath is null ? Array.Empty<string>() : new[] { requestedPath })
@@ -61,6 +62,14 @@ namespace DocShelf.Desktop
                 _syncingDocumentControls = false;
             }
             CLOSED_DOCUMENT_TABS.RemoveAll(entry => paths.Contains(entry.Tab.Path));
+            for (int index = SECTION_FAVORITES.Count - 1; index >= 0; index--)
+            {
+                if (paths.Contains(SECTION_FAVORITES[index].Path))
+                {
+                    SECTION_FAVORITES.RemoveAt(index);
+                    _sectionFavoritesDirty = true;
+                }
+            }
             foreach (string path in missing)
             {
                 if (FindLibraryEntry(STANDALONE_DOCUMENTS, path) is { } standalone)
@@ -87,8 +96,7 @@ namespace DocShelf.Desktop
             {
                 WorkspaceSearchResult[] remaining = results.Where(result => !paths.Contains(result.Path)).ToArray();
                 _workspaceSearchResults.ItemsSource = remaining;
-                _workspaceSearchStatusTxt.Text = remaining.Length == 0 ? AppText.Get("UiNoMatchingFiles")
-                    : AppText.Format("UiSearchResultCount", remaining.Length);
+                _workspaceSearchStatusTxt.Text = FormatWorkspaceSearchStatus(remaining.Length, GetWorkspaceSearchScope());
             }
             UpdateDocumentUpdateNotice();
             SynchronizeDocumentUpdateWatchers();

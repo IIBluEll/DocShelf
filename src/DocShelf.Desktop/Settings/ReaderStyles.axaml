@@ -15,6 +15,12 @@
         <SolidColorBrush x:Key="ReaderPrimaryHover" Color="#425675" />
         <SolidColorBrush x:Key="ReaderError" Color="#9B3328" />
         <SolidColorBrush x:Key="ReaderSuccess" Color="#11824A" />
+        <SolidColorBrush x:Key="ReaderChangeAddedText" Color="#116329" />
+        <SolidColorBrush x:Key="ReaderChangeAddedBackground" Color="#DDF4E5" />
+        <SolidColorBrush x:Key="ReaderChangeDeletedText" Color="#A4262C" />
+        <SolidColorBrush x:Key="ReaderChangeDeletedBackground" Color="#FCE4E4" />
+        <SolidColorBrush x:Key="ReaderChangeModifiedText" Color="#194F9A" />
+        <SolidColorBrush x:Key="ReaderChangeModifiedBackground" Color="#E0EDFD" />
         <StreamGeometry x:Key="ReaderIconHome">M 1.5,7.5 L 8,2 L 14.5,7.5 M 3,7 V 14 H 6 V 10 H 10 V 14 H 13 V 7</StreamGeometry>
         <StreamGeometry x:Key="ReaderIconFile">M 3,1 H 10 L 13,4 V 15 H 3 Z M 10,1 V 4 H 13</StreamGeometry>
         <StreamGeometry x:Key="ReaderIconDocument">M 3,1.5 H 10 L 15,6.5 V 15.5 H 3 Z M 10,1.5 V 6.5 H 15 M 6,9.5 H 12 M 6,12.5 H 12</StreamGeometry>

@@ -6,10 +6,12 @@ using System.Text.Json;
 
 namespace DocShelf.Desktop
 {
+    internal sealed record DocumentVersion(string Text, DateTimeOffset CapturedAt, bool Recovered = false);
     internal sealed record DocumentReviewBaseline(string Text, DateTimeOffset ReviewedAt);
 
     internal sealed class DocumentReviewStore
     {
+        private const int VERSION_LIMIT = 21;
         private readonly string STORE_DIRECTORY = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DocShelf", "review-baselines");
 
@@ -18,69 +20,72 @@ namespace DocShelf.Desktop
             return File.Exists(GetStorePath(documentPath));
         }
 
-        public DocumentReviewBaseline? Load(string documentPath)
+        public DocumentVersion[] Load(string documentPath)
         {
             try
             {
                 using var stream = new FileStream(GetStorePath(documentPath), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-                DocumentReviewBaseline? baseline = JsonSerializer.Deserialize<DocumentReviewBaseline>(stream);
-                return baseline?.Text is not null ? baseline : throw new JsonException();
+                using JsonDocument stored = JsonDocument.Parse(stream);
+                JsonElement root = stored.RootElement;
+                if (root.ValueKind == JsonValueKind.Array)
+                {
+                    DocumentVersion[]? versions = root.Deserialize<DocumentVersion[]>();
+                    if (versions is null || Array.Exists(versions, version => version?.Text is null))
+                    {
+                        throw new JsonException();
+                    }
+                    return versions;
+                }
+
+                // The previous release stored a single comparison baseline at this path.
+                if (root.ValueKind == JsonValueKind.Object && root.Deserialize<DocumentReviewBaseline>() is { Text: not null } baseline)
+                {
+                    return new[] { new DocumentVersion(NormalizeLineEndings(baseline.Text), baseline.ReviewedAt) };
+                }
+                throw new JsonException();
             }
             catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
             {
-                return null;
+                return Array.Empty<DocumentVersion>();
             }
         }
 
-        public bool TryCreate(string documentPath, DocumentReviewBaseline baseline)
+        public bool Capture(string documentPath, string text, bool recovered, bool reset, bool initialize)
         {
-            string path = GetStorePath(documentPath);
-            if (File.Exists(path))
-            {
-                return false;
-            }
-
-            Directory.CreateDirectory(STORE_DIRECTORY);
-            try
-            {
-                WriteBaseline(path, baseline, overwrite: false);
-                return true;
-            }
-            catch (IOException) when (File.Exists(path))
-            {
-                return false;
-            }
-        }
-
-        public void SaveConfirmedVersion(string documentPath, DocumentReviewBaseline baseline, DocumentReviewBaseline expectedBaseline)
-        {
+            text = NormalizeLineEndings(text);
             Directory.CreateDirectory(STORE_DIRECTORY);
             string path = GetStorePath(documentPath);
             using var saveLock = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-            if (Load(documentPath) != expectedBaseline)
+            DocumentVersion[] previous = reset ? Array.Empty<DocumentVersion>() : Load(documentPath);
+            if (previous.Length > 0 && (initialize || previous[^1].Text == text))
             {
-                return;
+                return false;
             }
 
-            WriteBaseline(path, baseline, overwrite: true);
-        }
+            int retained = Math.Min(previous.Length, VERSION_LIMIT - 1);
+            var versions = new DocumentVersion[retained + 1];
+            Array.Copy(previous, previous.Length - retained, versions, 0, retained);
+            versions[^1] = new DocumentVersion(text, DateTimeOffset.UtcNow, retained > 0 && recovered);
 
-        private static void WriteBaseline(string path, DocumentReviewBaseline baseline, bool overwrite)
-        {
             string temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
             try
             {
                 using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
-                    JsonSerializer.Serialize(stream, baseline);
+                    JsonSerializer.Serialize(stream, versions);
                 }
-
-                File.Move(temporaryPath, path, overwrite);
+                File.Move(temporaryPath, path, overwrite: true);
             }
             finally
             {
                 File.Delete(temporaryPath);
             }
+            return true;
+        }
+
+        private static string NormalizeLineEndings(string text)
+        {
+            return text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
         }
 
         private string GetStorePath(string documentPath)

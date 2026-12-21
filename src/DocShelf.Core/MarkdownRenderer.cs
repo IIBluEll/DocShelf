@@ -74,7 +74,7 @@ namespace DocShelf.Core
             return new RenderedMarkdown(document.ToHtml(PIPELINE), headings);
         }
 
-        internal static IReadOnlyList<TocItem> ParseHeadings(string markdown)
+        public static IReadOnlyList<TocItem> ParseHeadings(string markdown)
         {
             return GetHeadings(Markdown.Parse(markdown, PIPELINE));
         }
