@@ -3,8 +3,8 @@
 
     const readingPane = document.querySelector("main");
     const sourcePane = document.getElementById("source-pane");
-    const pagePrefix = document.body.dataset.prefix;
-    const imageSources = JSON.parse(document.getElementById("docshelf-images").textContent);
+    const { page: pageId, prefix: pagePrefix } = document.body.dataset;
+    const scriptNonce = document.currentScript.nonce;
     const headings = Array.from(readingPane.querySelectorAll(":is(h1, h2, h3, h4, h5, h6)[id]"));
     const sourceHeadings = Array.from(sourcePane.querySelectorAll("[data-source-anchor]"));
     const showsSource = document.body.dataset.mode === "source";
@@ -13,6 +13,9 @@
     const position = JSON.parse(document.body.dataset.position);
     const appearance = JSON.parse(document.body.dataset.appearance);
     const ui = JSON.parse(document.body.dataset.uiText);
+    let imageSources;
+    let mermaidLoad;
+    let finishMermaidLoad;
     let scrollFrame = 0;
     let ready = false;
     let documentExportId = null;
@@ -22,7 +25,7 @@
     let requestedSourceHeading = null;
 
     function post(message) {
-        window.invokeCSharpAction?.(JSON.stringify({ ...message, page: document.body.dataset.page }));
+        window.invokeCSharpAction?.(JSON.stringify({ ...message, page: pageId }));
     }
 
     function getHeadingTop(heading) {
@@ -151,27 +154,65 @@
         }
     }
 
-    async function renderDiagrams(scope, exportId) {
-        const blocks = scope.querySelectorAll("pre > code.language-mermaid");
-        let failed = 0;
-        if (window.mermaid) {
-            window.mermaid.initialize({
-                startOnLoad: false,
-                securityLevel: "strict",
-                htmlLabels: false,
-                suppressErrorRendering: true
+    function loadMermaid() {
+        if (!mermaidLoad) {
+            mermaidLoad = new Promise(resolve => {
+                const timeout = window.setTimeout(() => finishMermaidLoad(null), 10000);
+                finishMermaidLoad = mermaid => {
+                    window.clearTimeout(timeout);
+                    finishMermaidLoad = null;
+                    resolve(mermaid);
+                };
+                post({ type: "load-mermaid" });
             });
         }
+        return mermaidLoad;
+    }
 
+    function provideMermaid(requestPageId, source) {
+        if (requestPageId !== pageId || !finishMermaidLoad) {
+            return;
+        }
+
+        let mermaid = null;
+        try {
+            if (source) {
+                const script = document.createElement("script");
+                script.nonce = scriptNonce;
+                script.textContent = source;
+                document.head.append(script);
+                script.remove();
+                window.mermaid.initialize({
+                    startOnLoad: false,
+                    securityLevel: "strict",
+                    htmlLabels: false,
+                    suppressErrorRendering: true
+                });
+                mermaid = window.mermaid;
+            }
+        } finally {
+            finishMermaidLoad(mermaid);
+        }
+    }
+
+    async function renderDiagrams(scope, exportId) {
+        const blocks = scope.querySelectorAll("pre > code.language-mermaid");
+        if (blocks.length === 0) {
+            return 0;
+        }
+
+        const mermaid = await loadMermaid();
+        let failed = 0;
         for (const [index, block] of Array.from(blocks).entries()) {
             const source = block.textContent;
+            const placeholder = block.closest(".code-frame") || block.parentElement;
             try {
-                if (!window.mermaid) {
+                if (!mermaid) {
                     throw new Error(ui.MermaidUnavailable);
                 }
 
                 const diagramId = exportId ? `docshelf-export-${exportId}-${index}` : `docshelf-diagram-${index}`;
-                const { svg } = await window.mermaid.render(diagramId, source);
+                const { svg } = await mermaid.render(diagramId, source);
                 const image = block.ownerDocument.createElement("img");
                 image.className = "diagram";
                 image.alt = ui.MermaidDiagram;
@@ -184,7 +225,7 @@
 
                 if (exportId) {
                     image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-                    block.parentElement.replaceWith(image);
+                    placeholder.replaceWith(image);
                     continue;
                 }
 
@@ -192,7 +233,7 @@
                 image.src = imageUrl;
                 try {
                     await image.decode();
-                    block.parentElement.replaceWith(image);
+                    placeholder.replaceWith(image);
                 } finally {
                     URL.revokeObjectURL(imageUrl);
                 }
@@ -201,7 +242,7 @@
                 const notice = document.createElement("p");
                 notice.className = "diagram-error";
                 notice.textContent = ui.MermaidError + " 쨌 " + (error?.message || ui.DiagramUnavailable);
-                block.parentElement.before(notice);
+                placeholder.before(notice);
             }
         }
         return failed;
@@ -560,13 +601,15 @@
         }
     });
 
-    window.DocShelfView = { getReadingPosition, jumpToHeading, jumpToSourceMatch, containsRenderedText, openFind, applyAppearance, beginDocumentExport, endDocumentExport };
+    window.DocShelfView = { getReadingPosition, jumpToHeading, jumpToSourceMatch, containsRenderedText, openFind, applyAppearance, provideMermaid, beginDocumentExport, endDocumentExport };
     window.addEventListener("scroll", publishPosition, { passive: true });
     window.addEventListener("resize", publishPosition);
     sourcePane.addEventListener("scroll", publishPosition, { passive: true });
 
     function setLocalImage(image, index) {
-        const source = /^\d+$/.test(index) ? imageSources[Number(index)] : null;
+        const source = /^\d+$/.test(index)
+            ? (imageSources ??= JSON.parse(document.getElementById("docshelf-images").textContent))[Number(index)]
+            : null;
         if (source) {
             image.src = source;
         } else {
@@ -574,23 +617,29 @@
         }
     }
 
-    async function preparePage() {
+    function preparePage() {
         try {
             applyAppearance(appearance);
-            const prefix = pagePrefix + "image/";
-            const images = Array.from(document.images, image => {
-                const source = image.getAttribute("src") || "";
-                setLocalImage(image, source.startsWith(prefix) ? source.slice(prefix.length) : "");
-                return image.decode().catch(() => {});
-            });
             highlightCode(readingPane);
-            await Promise.all([renderDiagrams(readingPane), ...images]);
             decorateCodeBlocks(readingPane, true);
         } finally {
             restorePosition(position);
+            document.getElementById("docshelf-preview-loading")?.remove();
             ready = true;
             post({ type: "ready" });
             publishPosition();
+        }
+
+        if (showsReading) {
+            window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+                const prefix = pagePrefix + "image/";
+                for (const image of readingPane.querySelectorAll("img")) {
+                    const source = image.getAttribute("src") || "";
+                    image.loading = "lazy";
+                    setLocalImage(image, source.startsWith(prefix) ? source.slice(prefix.length) : "");
+                }
+                renderDiagrams(readingPane);
+            }));
         }
     }
 

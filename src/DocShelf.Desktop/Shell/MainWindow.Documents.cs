@@ -90,7 +90,7 @@ namespace DocShelf.Desktop
             {
                 _previousDocumentTab = _activeDocumentTab;
                 RememberDocumentReadingPosition(_activeDocumentTab);
-                PREVIEW.Clear();
+                PREVIEW.InvalidateDocument();
             }
 
             _activeDocumentTab = tab;

@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Platform;
 
 namespace DocShelf.Desktop
@@ -28,9 +29,10 @@ namespace DocShelf.Desktop
         public event Action<PreviewPage, PreviewLink>? LinkActivated;
         public event Action<PreviewPage, string>? CodeCopyRequested;
 
-        public PreviewHost(NativeWebView browser)
+        public PreviewHost(NativeWebView browser, DocumentAppearance appearance)
         {
             BROWSER = browser;
+            ApplyBackground(appearance);
             BROWSER.EnvironmentRequested += (_, args) =>
             {
                 args.EnableDevTools = false;
@@ -88,6 +90,7 @@ namespace DocShelf.Desktop
             Uri? previous = _address;
             _page = page;
             _address = address;
+            ApplyBackground(page.Appearance);
             if (address.IsFile)
             {
                 BROWSER.Navigate(address);
@@ -102,11 +105,16 @@ namespace DocShelf.Desktop
             }
         }
 
-        public void Clear()
+        public void InvalidateDocument()
         {
             _pendingExport?.Completion.TrySetCanceled();
-            Uri? address = _address;
             _page = null;
+        }
+
+        public void Clear()
+        {
+            InvalidateDocument();
+            Uri? address = _address;
             _address = null;
             BROWSER.Navigate(BLANK_URI);
             if (address is { IsFile: true })
@@ -195,8 +203,18 @@ namespace DocShelf.Desktop
         {
             if (!_disposed && _page == page)
             {
+                ApplyBackground(appearance);
                 string options = JsonSerializer.Serialize(appearance);
                 await BROWSER.InvokeScript($"window.DocShelfView?.applyAppearance({options})");
+            }
+        }
+
+        private void ApplyBackground(DocumentAppearance appearance)
+        {
+            Color color = Color.Parse(appearance.GetBackgroundColor());
+            if (BROWSER.Background is not ISolidColorBrush brush || brush.Color != color)
+            {
+                BROWSER.Background = new SolidColorBrush(color);
             }
         }
 
@@ -356,6 +374,33 @@ namespace DocShelf.Desktop
             }
         }
 
+        private async Task LoadMermaid_async(PreviewPage page)
+        {
+            string source = "null";
+            try
+            {
+                source = await Task.Run(PreviewContent.GetMermaidSourceArgument);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Let the reader and exporter report the unavailable diagram renderer.
+            }
+
+            if (_disposed || _page != page)
+            {
+                return;
+            }
+
+            try
+            {
+                await BROWSER.InvokeScript($"window.DocShelfView?.provideMermaid('{page.Id}', {source})");
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or COMException or NotImplementedException)
+            {
+                // The WebView may have navigated away. The renderer stops waiting if the request expires.
+            }
+        }
+
         private void OnMessageReceivedActioned(object? sender, WebMessageReceivedEventArgs eventArgs)
         {
             PreviewPage? page = _page;
@@ -383,6 +428,9 @@ namespace DocShelf.Desktop
                         break;
                     case "ready":
                         Ready?.Invoke(page);
+                        break;
+                    case "load-mermaid":
+                        _ = LoadMermaid_async(page);
                         break;
                     case "document-export":
                         CompleteExport(root);

@@ -70,7 +70,7 @@ namespace DocShelf.Desktop
                 ExportPreparationError = AppText.Get("UiWebExportPreparationError")
             }));
             Html = $@"<!doctype html>
-<html lang=""{AppText.LanguageCode}"">
+<html lang=""{AppText.LanguageCode}"" data-palette=""{WebUtility.HtmlEncode(appearance.Palette)}"" data-code=""{WebUtility.HtmlEncode(appearance.CodePalette)}"">
 <head>
   <meta charset=""utf-8"">
   <meta name=""viewport"" content=""width=device-width, initial-scale=1"">

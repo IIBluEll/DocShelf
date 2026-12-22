@@ -23,7 +23,7 @@ namespace DocShelf.Desktop
         {
             InitializeComponent();
             APPEARANCE = appearance;
-            PREVIEW = new PreviewHost(_guideWebView);
+            PREVIEW = new PreviewHost(_guideWebView, appearance);
             PREVIEW.Failed += OnGuidePreviewFailedActioned;
             PREVIEW.ShortcutPressed += OnGuideShortcutActioned;
             _guideTopicsList.SelectionChanged += OnGuideTopicChangedActioned;

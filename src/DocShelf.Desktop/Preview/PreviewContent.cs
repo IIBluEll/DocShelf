@@ -9,12 +9,14 @@ namespace DocShelf.Desktop
     internal static class PreviewContent
     {
         private static readonly Lazy<string> CSS = new(() => ReadAsset("viewer.css"));
+        private static readonly Lazy<string> MERMAID_SOURCE_ARGUMENT = new(() => JsonSerializer.Serialize(ReadAsset("vendor/mermaid.min.js")));
         private static readonly Lazy<string[]> SCRIPTS = new(() => new[]
         {
-            ReadAsset("vendor/mermaid.min.js"),
             ReadAsset("vendor/highlight.min.js"),
             ReadAsset("viewer.js")
         });
+
+        public static string GetMermaidSourceArgument() => MERMAID_SOURCE_ARGUMENT.Value;
 
         public static string Build(PreviewPage page, CancellationToken token)
         {
@@ -28,6 +30,8 @@ namespace DocShelf.Desktop
             result.Append(html, 0, headEnd)
                 .Append("<meta http-equiv=\"Content-Security-Policy\" content=\"").Append(policy)
                 .Append("\">\n<style>").Append(CSS.Value).Append("</style>\n")
+                .Append("<style id=\"docshelf-preview-loading\">:root { background-color: ").Append(page.Appearance.GetBackgroundColor())
+                .Append("; } body { visibility: hidden; }</style>\n")
                 .Append(html, headEnd, bodyEnd - headEnd)
                 .Append("<script id=\"docshelf-images\" type=\"application/json\">")
                 .Append(JsonSerializer.Serialize(ReadImages(page, token))).Append("</script>\n");

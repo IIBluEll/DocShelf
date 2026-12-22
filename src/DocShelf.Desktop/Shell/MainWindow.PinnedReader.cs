@@ -118,7 +118,7 @@ namespace DocShelf.Desktop
                 if (_pinnedPreview is null)
                 {
                     var webView = new NativeWebView();
-                    _pinnedPreview = new PreviewHost(webView);
+                    _pinnedPreview = new PreviewHost(webView, GetDocumentAppearance());
                     _pinnedPreview.PositionChanged += OnPinnedPositionChangedActioned;
                     _pinnedPreview.LinkActivated += OnPinnedLinkActivatedActioned;
                     _pinnedPreview.CodeCopyRequested += OnCopyCodeActioned;

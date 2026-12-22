@@ -55,6 +55,13 @@ namespace DocShelf.Desktop
     internal sealed record DocumentAppearance(string Palette, string Font, string CodePalette,
         int FontSize, double LineHeight, int ContentWidth, bool LineNumbers, string LinkColor, string CodeFontFamily)
     {
+        public string GetBackgroundColor() => Palette switch
+        {
+            "dark" => "#14151e",
+            "paper" => "#fcfaf4",
+            _ => "#fdfdfe"
+        };
+
         public static DocumentAppearance From(ReaderSettings settings, bool dark)
         {
             bool documentDark = settings.Style == DOCUMENT_STYLE.DEVELOPER || (settings.Style == DOCUMENT_STYLE.CLEAN && dark);

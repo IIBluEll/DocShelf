@@ -51,7 +51,7 @@ namespace DocShelf.Desktop
                 }
             };
             UpdateMaximizeButton();
-            PREVIEW = new PreviewHost(_documentWebView);
+            PREVIEW = new PreviewHost(_documentWebView, GetDocumentAppearance());
             PREVIEW.Ready += OnPreviewReadyActioned;
             PREVIEW.Failed += OnPreviewFailedActioned;
             PREVIEW.PositionChanged += OnPositionChangedActioned;
